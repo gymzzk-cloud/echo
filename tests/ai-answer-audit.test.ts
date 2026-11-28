@@ -90,3 +90,16 @@ describe("întrebările despre magazin nu intră în „te recomandă”", () =>
     expect(compareSameQuestions(two, ME)?.prompts).toBe(2);
   });
 });
+
+describe("Gemini fără căutare: se socotește, cu etichetă (KNOWLEDGE A57)", () => {
+  it("cardul numără răspunsurile date fără căutare, dar le păstrează în procente", () => {
+    const rows: EngineRow[] = [
+      { promptId: "p1", intent: "produs", run: { provider: "gemini", runDate: "2026-11-28", model: "gemini-3-flash-preview (fără căutare)", mentions: [{ domain: ME, position: 1 }] } },
+      { promptId: "p2", intent: "produs", run: { provider: "gemini", runDate: "2026-11-28", model: "gemini-3-flash-preview", mentions: [] } },
+    ];
+    const [gemini] = perEngine(rows, [], ME);
+    expect(gemini.noSearch).toBe(1);
+    expect(gemini.hits).toBe(1);
+    expect(gemini.answers).toBe(2);
+  });
+});

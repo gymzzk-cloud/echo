@@ -16,6 +16,12 @@ export const providerLabel = (p: string) => PROVIDERS.find((x) => x.id === p)?.l
 
 /** Modelul trecut pe o rulare eșuată. */
 export const ERROR_MODEL = "eroare";
+/**
+ * Sufixul modelului când AI-ul a răspuns fără căutare pe web (Gemini fără cotă de căutare): răspunsul vine
+ * din memoria modelului. Îl socotim, dar cardul spune clar câte sunt așa (ZoZo, 28.11.2026, KNOWLEDGE A57).
+ */
+export const NO_SEARCH_SUFFIX = " (fără căutare)";
+export const answeredWithoutSearch = (model: string | null | undefined) => !!model && model.endsWith(NO_SEARCH_SUFFIX);
 
 export type RunInput = {
   query: string;

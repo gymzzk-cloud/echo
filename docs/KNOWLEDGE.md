@@ -227,6 +227,7 @@
     Cum: la schimbarea listei pornește o analiză doar pentru produsele noi; toate paginile arată cifrele listei curente, nu răspunsuri vechi despre produse scoase. La prima logare, Echo propune singur produsele din feed, ca prima analiză să fie deja cea bună.
 
 56. **Agent Gate e ascuns pentru magazine, dar rămâne pe contul demo**, ca să nu-l uităm. *(ZoZo, 24.11.2026)*
+57. **Gemini fără căutare se socotește, cu etichetă.** *(28.11.2026, 21:50)* Când cheia Gemini nu are cotă de căutare, Echo întreabă un model fără căutare. ZoZo a ales: răspunsurile intră în procente, dar cardul Gemini spune clar câte sunt „fără căutare pe Google, din memoria modelului”. Folosim: `NO_SEARCH_SUFFIX` / `answeredWithoutSearch` (`src/core/ai/types.ts`), `noSearch` pe cardul AI.
 
 ---
 

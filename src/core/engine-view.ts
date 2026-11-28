@@ -3,13 +3,14 @@ import { PROVIDERS } from "./ai/types";
 import { rankRivals } from "./rivals";
 import { sentimentBoard } from "./ai/sentiment";
 import { isSisterSite } from "./ai/lookalike";
+import { answeredWithoutSearch } from "./ai/types";
 
 /**
  * „Pe fiecare AI”: cum te prezintă fiecare AI, unul lângă altul, din răspunsurile deja salvate (fără apeluri AI).
  * Funcții pure, testate în tests/engine-view.test.ts. Citirile din bază sunt în engine-view-read.ts.
  */
 
-export type EngineRow = { promptId: string; intent?: string | null; run: { provider: string; runDate: string; mentions: unknown } };
+export type EngineRow = { promptId: string; intent?: string | null; run: { provider: string; runDate: string; mentions: unknown; model?: string | null } };
 
 /**
  * Întrebările despre magazin („ShopExpert păreri clienți”) au numele magazinului în întrebare: AI-ul îl repetă,
@@ -54,6 +55,8 @@ export type EngineView = {
    * marca e recomandată, însă cumpărătorul e trimis pe celălalt site (KNOWLEDGE B66). null dacă nu apare.
    */
   sister: { domain: string; answers: number } | null;
+  /** Câte din răspunsurile de pe card au venit fără căutare pe web (din memoria modelului). Se socotesc, cu etichetă. */
+  noSearch: number;
 };
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -174,6 +177,7 @@ export function perEngine(rows: EngineRow[], failed: EngineFailure[], domain: st
       instead: beat ? { name: beat.name, times: beat.beats } : null,
       tone, named: prod.get(id)?.named ?? 0, wrongPrice: prod.get(id)?.wrongPrice ?? 0, failure,
       sister: sister ? { domain: sister[0], answers: sister[1] } : null,
+      noSearch: rs.filter((r) => answeredWithoutSearch(r.run.model)).length,
     });
   }
   return out.sort((a, b) => Number(!!b.answers) - Number(!!a.answers) || b.visibility - a.visibility || b.answers - a.answers);

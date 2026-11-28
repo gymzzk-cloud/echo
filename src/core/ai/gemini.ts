@@ -1,6 +1,6 @@
 import { costConfig } from "./budget";
 import { envValue, envPrice, postJson } from "./http";
-import type { Runner, RunInput, RunOutput } from "./types";
+import { NO_SEARCH_SUFFIX, type Runner, type RunInput, type RunOutput } from "./types";
 
 /**
  * Gemini (Google AI Studio) cu căutare Google („grounding”), ca să vedem ce răspunde Gemini unui cumpărător real.
@@ -172,7 +172,7 @@ export const gemini: Runner = {
       const out = parseGemini(data);
       const cost = isGeminiFreeTier() ? 0
         : (out.inputTokens * envPrice("GEMINI_IN_PER_M", 0.3) + out.outputTokens * envPrice("GEMINI_OUT_PER_M", 2.5)) / 1e6 + (a.grounded ? envPrice("GEMINI_SEARCH_PER_CALL", 0.035) : 0);
-      return { ...out, model: a.grounded ? a.model : `${a.model} (fără căutare)`, mode: "live", costUsd: cost, latencyMs: Date.now() - t0 };
+      return { ...out, model: a.grounded ? a.model : `${a.model}${NO_SEARCH_SUFFIX}`, mode: "live", costUsd: cost, latencyMs: Date.now() - t0 };
     }
     // Toate variantele au răspuns „fără cotă pe zi” (sau model retras): nu mai întrebăm până la resetare.
     if (lastError && onlyQuota) { exhaustedUntil = nextQuotaReset(); console.log(`AI gemini: cota zilnică terminată, nu mai întrebăm până la ${new Date(exhaustedUntil).toISOString()}`); }
