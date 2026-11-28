@@ -126,7 +126,7 @@
 20. **Recomandările sunt doar lucruri pe care magazinul le poate face.** *(ZoZo, 20.11.2026)* Recenzii, comparatoare, forumuri, presă, propriul site. La site-urile producătorilor, cel mult „intră în lista de distribuitori”.
 
 21. **Fiecare magazin se analizează singur; alte magazine ale aceluiași proprietar sunt magazine distincte.** *(ZoZo, 24.11.2026, înlocuiește regula din 20.11: „să nu fie magazinele mele aici, calculăm ca magazine distincte în analize … e ceva personalizat, să gândim general panoul, să fie folositor pentru orice magazin”)*
-    Cum: „tu” înseamnă doar domeniul magazinului analizat (pentru ShopExpert RO: shopexpert.com/ro). shopexpert.ro și hardlineconstruct.ro se socotesc ca orice alt magazin. Nicio regulă făcută pe măsura unui singur client. Excepție (28.11.2026, B65): aceeași marcă pe alt domeniu (shopexpert.ro) nu e niciodată concurent și nu se afișează cu numele magazinului, ci după domeniu.
+    Cum: „tu” înseamnă doar domeniul magazinului analizat (pentru ShopExpert RO: shopexpert.com/ro). shopexpert.ro și hardlineconstruct.ro se socotesc ca orice alt magazin. Nicio regulă făcută pe măsura unui singur client. Excepție (28.11.2026, B65): aceeași marcă pe alt domeniu (shopexpert.ro) nu e niciodată concurent și nu se afișează cu numele magazinului, ci după domeniu. Confirmat de ZoZo pe 28.11.2026: hardlineconstruct.ro rămâne magazin distinct, inclusiv la „În locul tău” („lăsăm, că aia e corect”).
 
 ### A5. Viteză (prioritate de top)
 
