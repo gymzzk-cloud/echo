@@ -1,6 +1,7 @@
 import { brandLabel } from "./ai/extract";
 import { isStoreLike } from "./ai/domains";
 import { MARKETPLACES } from "./rivals";
+import { isSisterSite } from "./ai/lookalike";
 
 /**
  * Ce fel de site e o sursă citată de AI și ce poate face magazinul acolo.
@@ -108,9 +109,10 @@ export const SOURCE_ADVICE: Partial<Record<SourceKind, string>> = {
 export const canAct = (k: SourceKind) => !!SOURCE_ADVICE[k];
 
 /**
- * Domeniile din mențiuni care nu sunt concurenți: magazinele aceluiași client, site-urile producătorilor
+ * Domeniile din mențiuni care nu sunt concurenți: magazinele aceluiași client, aceeași marcă pe alt domeniu
+ * (shopexpert.ro pentru shopexpert.com, B65), site-urile producătorilor
  * (Bosch Professional nu e un magazin care „apare în locul tău”) și site-urile care nu vând (platform.openai.com).
  */
 export function notRivals(domains: Iterable<string>, ctx: Pick<SourceCtx, "ownDomains" | "brands">): string[] {
-  return [...new Set(domains)].filter((d) => isOwnDomain(d, ctx.ownDomains) || isBrandSite(d, ctx.brands) || isComparatorDomain(d) || !isStoreLike(d));
+  return [...new Set(domains)].filter((d) => isOwnDomain(d, ctx.ownDomains) || isSisterSite(d, ctx.ownDomains) || isBrandSite(d, ctx.brands) || isComparatorDomain(d) || !isStoreLike(d));
 }

@@ -5,8 +5,10 @@ import { SubmitButton } from "./client";
 import { CardHelp } from "@/components/card-help";
 
 /** Vizibilitate: magazinele care apar mai bine ca tine la aceleași căutări, cu cota din recomandări. */
-export function RivalsCard({ report, projectId, projectName, competitors }: {
+export function RivalsCard({ report, sisters = [], projectId, projectName, competitors }: {
   report: RivalReport;
+  /** Aceeași marcă pe alt domeniu (shopexpert.ro): nu e concurent, o arătăm separat (B65). */
+  sisters?: { domain: string; answers: number }[];
   projectId: string;
   projectName: string;
   competitors: { domain: string; suggested: boolean }[];
@@ -30,6 +32,12 @@ export function RivalsCard({ report, projectId, projectName, competitors }: {
         </p>
       ) : (
         <p className="mb-4 text-sm text-muted">Niciun alt magazin nu apare mai bine ca tine în cele {report.answers} răspunsuri AI analizate.</p>
+      )}
+      {sisters.length > 0 && (
+        <p className="mb-4 text-sm text-muted">
+          {sisters.map((x, i) => <span key={x.domain}>{i > 0 && "; "}<strong className="text-fg">{x.domain}</strong> apare în <span className="num">{x.answers}</span> {x.answers === 1 ? "răspuns" : "răspunsuri"}</span>)}.
+          {" "}Are aceeași marcă cu magazinul tău, deci nu îl socotim concurent. Cifrele de mai sus sunt doar pentru {projectName}.
+        </p>
       )}
       {top.length > 0 && (
         <Table head={["#", "Magazin", "Te întrece", "Căutări unde apare", "Cota din recomandări", ""]}>
