@@ -42,7 +42,7 @@ function EngineCard({ e, links }: { e: EngineView; links: EvidenceLinks }) {
       <p className="mt-1 text-xs text-muted">din răspunsuri te numesc</p>
       {e.noSearch > 0 && (
         <p className="mt-1 text-xs text-warn">
-          {e.noSearch === e.answers ? "Toate" : `${e.noSearch} din ${e.answers}`} răspunsuri sunt fără căutare pe Google, din memoria modelului: nu arată ce găsește acum un cumpărător.
+          {e.noSearch === e.answers ? "Toate răspunsurile" : `${e.noSearch} din ${e.answers} răspunsuri`} sunt fără căutare pe Google, din memoria modelului: nu arată ce găsește acum un cumpărător.
         </p>
       )}
       {e.deltaBase && (
