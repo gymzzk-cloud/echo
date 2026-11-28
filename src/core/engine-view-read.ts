@@ -17,7 +17,7 @@ const Q = schema.prompts;
 /** Rulările întrebărilor din lista curentă a magazinului, fără textul răspunsului (doar motivul, pentru cele eșuate). */
 export async function engineRuns(projectId: string, fromDay: string) {
   const all = await db.select({
-    promptId: Q.id, provider: R.provider, runDate: R.runDate, mentions: R.mentions, failed: dsql<boolean>`${R.model} = ${ERROR_MODEL}`,
+    promptId: Q.id, intent: Q.intent, provider: R.provider, runDate: R.runDate, mentions: R.mentions, failed: dsql<boolean>`${R.model} = ${ERROR_MODEL}`,
     error: dsql<string | null>`case when ${R.model} = ${ERROR_MODEL} then left(${R.answer}, 500) end`,
   }).from(PR).innerJoin(R, eq(R.id, PR.runId)).innerJoin(Q, eq(Q.id, PR.promptId))
     .where(and(eq(Q.projectId, projectId), gte(R.runDate, fromDay), currentPrompt()));
@@ -25,7 +25,7 @@ export async function engineRuns(projectId: string, fromDay: string) {
   const failed: EngineFailure[] = [];
   for (const r of all) {
     if (r.failed) failed.push({ provider: r.provider, runDate: r.runDate, reason: failureReason(r.error ?? "") });
-    else rows.push({ promptId: r.promptId, run: { provider: r.provider, runDate: r.runDate, mentions: r.mentions } });
+    else rows.push({ promptId: r.promptId, intent: r.intent, run: { provider: r.provider, runDate: r.runDate, mentions: r.mentions } });
   }
   return { rows, failed };
 }

@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, inArray, sql as dsql } from "drizzle-orm";
 import { PROBLEM_TITLES } from "./audit/problems";
 import { emitEvent } from "./platform";
 import { projectRuns } from "./project-runs";
+import { countsAsRecommendation } from "./engine-view";
 import { detectRivals } from "./rivals-job";
 import { getStore, mergeStableFacts, recordAudit, registerAiStores } from "./stores";
 import type { StoreFacts } from "./audit";
@@ -261,7 +262,8 @@ export async function computeStats(projectId: string) {
   const comps = (await db.select().from(schema.competitors).where(eq(schema.competitors.projectId, projectId))).map((c) => c.domain);
   const audit = await latestAudit(projectId);
   const day = today();
-  const rows = (await projectRuns(projectId, day)).filter((r) => r.run.runDate === day);
+  // Întrebările despre magazin („ShopExpert păreri”) nu sunt recomandări: numele e în întrebare (KNOWLEDGE B66).
+  const rows = (await projectRuns(projectId, day)).filter((r) => r.run.runDate === day && countsAsRecommendation(r));
   if (!rows.length) return;
   const [own, brands] = await Promise.all([storeAliases(p.id), catalogBrands(projectId)]);
   const exclude = new Set(notRivals(rows.flatMap((r) => (r.run.mentions as Mention[]).map((m) => m.domain)), { ownDomains: [p.domain, ...own], brands }));

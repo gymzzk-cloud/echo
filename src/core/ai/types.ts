@@ -23,9 +23,15 @@ export type RunInput = {
   country: "RO" | "HU";
 };
 
+/**
+ * O sursă a răspunsului. `cited: false` = rezultat al căutării pe care AI-ul l-a primit, dar nu l-a citat în text
+ * (Claude întoarce toate rezultatele căutării). Doar sursele citate pot face dintr-un magazin o recomandare (KNOWLEDGE B66).
+ */
+export type RunSource = { url: string; title?: string; cited?: boolean };
+
 export type RunOutput = {
   answer: string;
-  sources: { url: string; title?: string }[];
+  sources: RunSource[];
   model: string;
   mode: "live" | "demo";
   costUsd: number;

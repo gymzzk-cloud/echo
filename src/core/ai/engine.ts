@@ -111,7 +111,7 @@ export async function runQuery(provider: Provider, input: RunInput, world?: Worl
     if (!skipReason) console.error(`AI ${provider} eroare: ${msg}`);
     out = { answer: `(Eroare ${provider}: ${msg})`, sources: [], model: ERROR_MODEL, mode: "live" as const, costUsd: 0, latencyMs: 0 };
   }
-  const mentions = runMentions({ ...out, query: input.query, language: input.language }, w);
+  const mentions = runMentions({ ...out, provider, query: input.query, language: input.language }, w);
   const [row] = await db.insert(schema.runs).values({
     queryHash: qh, query: input.query, language: input.language, provider, model: out.model, mode: out.mode,
     answer: cleanAnswer(out.answer), sources: out.sources, mentions, costUsd: out.costUsd.toFixed(5), inputTokens: out.inputTokens ?? 0, outputTokens: out.outputTokens ?? 0, latencyMs: out.latencyMs, runDate: day,

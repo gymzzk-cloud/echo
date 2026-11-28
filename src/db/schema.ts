@@ -262,7 +262,7 @@ export const runs = pgTable("runs", {
   model: text("model"),
   mode: text("mode").notNull(), // live | demo
   answer: text("answer").notNull(),
-  sources: jsonb("sources").$type<{ url: string; title?: string }[]>().notNull().default([]),
+  sources: jsonb("sources").$type<{ url: string; title?: string; cited?: boolean }[]>().notNull().default([]),
   mentions: jsonb("mentions").$type<Mention[]>().notNull().default([]),
   costUsd: numeric("cost_usd", { precision: 10, scale: 5 }).notNull().default("0"),
   inputTokens: integer("input_tokens").notNull().default(0),

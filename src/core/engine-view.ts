@@ -2,13 +2,20 @@ import type { Mention } from "@/db/schema";
 import { PROVIDERS } from "./ai/types";
 import { rankRivals } from "./rivals";
 import { sentimentBoard } from "./ai/sentiment";
+import { isSisterSite } from "./ai/lookalike";
 
 /**
  * „Pe fiecare AI”: cum te prezintă fiecare AI, unul lângă altul, din răspunsurile deja salvate (fără apeluri AI).
  * Funcții pure, testate în tests/engine-view.test.ts. Citirile din bază sunt în engine-view-read.ts.
  */
 
-export type EngineRow = { promptId: string; run: { provider: string; runDate: string; mentions: unknown } };
+export type EngineRow = { promptId: string; intent?: string | null; run: { provider: string; runDate: string; mentions: unknown } };
+
+/**
+ * Întrebările despre magazin („ShopExpert păreri clienți”) au numele magazinului în întrebare: AI-ul îl repetă,
+ * deci nu e o recomandare. Ele contează la ton și reputație, nu la „te recomandă în X din N” (KNOWLEDGE B66).
+ */
+export const countsAsRecommendation = (r: { intent?: string | null }) => r.intent !== "brand";
 export type EngineFailure = { provider: string; runDate: string; reason: string };
 /** Cifrele de produs salvate de worker (`product_ai_stats`), pe fiecare AI. */
 export type EngineProducts = { provider: string; named: number; wrongPrice: number };
@@ -42,6 +49,11 @@ export type EngineView = {
   wrongPrice: number;
   /** Ultima încercare a eșuat: motivul (nu înseamnă „nu te recomandă”). */
   failure: string | null;
+  /**
+   * Alt site cu aceeași marcă (shopexpert.ro pentru shopexpert.com) și în câte răspunsuri apare el, dar nu tu:
+   * marca e recomandată, însă cumpărătorul e trimis pe celălalt site (KNOWLEDGE B66). null dacă nu apare.
+   */
+  sister: { domain: string; answers: number } | null;
 };
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -62,8 +74,8 @@ export function latestAnswers<T extends { promptId: string; run: { provider: str
 }
 
 /** X din N răspunsuri (cele mai recente pe fiecare întrebare și AI) care numesc magazinul. */
-export function recommendedNow(rows: { promptId: string; run: { provider: string; runDate: string; mentions: unknown } }[], domain: string) {
-  const now = latestAnswers(rows);
+export function recommendedNow(rows: { promptId: string; intent?: string | null; run: { provider: string; runDate: string; mentions: unknown } }[], domain: string) {
+  const now = latestAnswers(rows.filter(countsAsRecommendation));
   const hits = now.filter((r) => ((r.run.mentions as Mention[]) ?? []).some((m) => m.domain === domain)).length;
   return { hits, total: now.length, pct: pct(hits, now.length) };
 }
@@ -82,7 +94,7 @@ export const MIN_COMMON_PROMPTS = 2;
  */
 export function compareSameQuestions(rows: EngineRow[], domain: string, mode: "last" | "first" = "last"): SameQuestions | null {
   const byDay = new Map<string, Map<string, boolean>>();
-  for (const r of rows) {
+  for (const r of rows.filter(countsAsRecommendation)) {
     const key = `${r.run.provider}|${r.promptId}`;
     const hit = ((r.run.mentions as Mention[]) ?? []).some((m) => m.domain === domain);
     const day = byDay.get(r.run.runDate) ?? new Map<string, boolean>();
@@ -122,9 +134,11 @@ export function perEngine(rows: EngineRow[], failed: EngineFailure[], domain: st
 
   const out: EngineView[] = [];
   for (const { id } of PROVIDERS) {
-    const all = byProvider.get(id) ?? [];
-    // Cifrele de pe card: răspunsul cel mai recent la fiecare întrebare (aceeași definiție ca pe Acasă).
+    const every = byProvider.get(id) ?? [];
+    // Cifrele de pe card: răspunsul cel mai recent la fiecare întrebare de produs (aceeași definiție ca pe Acasă).
+    const all = every.filter(countsAsRecommendation);
     const rs = latestAnswers(all);
+    const withBrand = latestAnswers(every);
     const fail = lastFailure.get(id);
     if (!rs.length && !fail) continue;
     let hits = 0, posSum = 0;
@@ -142,7 +156,15 @@ export function perEngine(rows: EngineRow[], failed: EngineFailure[], domain: st
     const rivals = rs.length ? rankRivals(rs, domain, excluded) : null;
     const lead = rivals?.rivals.slice().sort((a, b) => b.appearances - a.appearances)[0];
     const beat = rivals?.rivals.find((r) => r.beats > 0);
-    const tone = rs.length ? sentimentBoard(rs, [domain])[0].overall.score : null;
+    const sisterCount = new Map<string, number>();
+    for (const r of rs) {
+      const ds = ((r.run.mentions as Mention[]) ?? []).map((m) => m.domain);
+      if (ds.includes(domain)) continue;
+      for (const d of new Set(ds.filter((x) => isSisterSite(x, [domain])))) sisterCount.set(d, (sisterCount.get(d) ?? 0) + 1);
+    }
+    const sister = [...sisterCount].sort((a, b) => b[1] - a[1])[0];
+    // Tonul vine și din întrebările despre magazin: acolo AI-ul spune cel mai des ce crede despre el.
+    const tone = withBrand.length ? sentimentBoard(withBrand, [domain])[0].overall.score : null;
     // Eșecul contează doar dacă e mai nou decât ultimul răspuns bun (altfel AI-ul a răspuns între timp).
     const failure = fail && (!lastDay || fail.runDate >= lastDay) ? fail.reason : null;
     out.push({
@@ -151,6 +173,7 @@ export function perEngine(rows: EngineRow[], failed: EngineFailure[], domain: st
       leader: lead && lead.appearances > 0 ? { domain: lead.domain, name: lead.name, visibility: pct(lead.appearances, rs.length) } : null,
       instead: beat ? { name: beat.name, times: beat.beats } : null,
       tone, named: prod.get(id)?.named ?? 0, wrongPrice: prod.get(id)?.wrongPrice ?? 0, failure,
+      sister: sister ? { domain: sister[0], answers: sister[1] } : null,
     });
   }
   return out.sort((a, b) => Number(!!b.answers) - Number(!!a.answers) || b.visibility - a.visibility || b.answers - a.answers);
