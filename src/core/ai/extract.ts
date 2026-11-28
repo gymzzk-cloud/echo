@@ -2,7 +2,7 @@ import type { Mention } from "@/db/schema";
 import { domainOf, keywords } from "@/lib/util";
 import { inMarket, isStoreLike } from "./domains";
 import { fold, storeOpinions } from "./sentiment";
-import { ERROR_MODEL, type KnownProduct, type KnownStore } from "./types";
+import { ERROR_MODEL, type KnownProduct, type KnownStore, type RunSource } from "./types";
 
 /**
  * Extrage din răspunsul unui AI ce magazine și produse a menționat, în ce ordine și la ce preț.
@@ -56,7 +56,7 @@ function parseNum(s: string) {
 
 export function extractMentions(
   answer: string,
-  sources: { url: string; title?: string }[],
+  sources: RunSource[],
   world: { stores: KnownStore[]; products: KnownProduct[]; ownDomains?: string[] },
   query?: string,
   country?: string,
@@ -85,6 +85,16 @@ export function extractMentions(
     if (IGNORE.has(d) || d.length < 5) continue;
     if (!hits.has(d) || hits.get(d)!.idx > m.index!) hits.set(d, { idx: m.index! });
   }
+  // Numele mărcii scris fără adresă („Shopexpert: 449 lei”) când marca are mai multe site-uri (shopexpert.com, shopexpert.ro):
+  // îl dăm site-ului pe care AI-ul l-a citit. Fără nicio dovadă în surse, rămâne al magazinului analizat (KNOWLEDGE B66).
+  const srcDomains = sources.map((x) => domainOf(x.url)).filter((d): d is string => !!d);
+  const readSite = (d: string) => srcDomains.some((x) => x === d || x.endsWith(`.${d}`));
+  const nameOwner = new Map<string, string>();
+  for (const label of ownLabels) {
+    const mine = [...own].filter((d) => brandLabel(d) === label);
+    const sisters = world.stores.map((x) => x.domain).filter((d) => !own.has(d) && brandLabel(d) === label && inMarket(d, country));
+    nameOwner.set(label, mine.find(readSite) ?? sisters.find(readSite) ?? mine[0]);
+  }
   for (const s of world.stores) {
     // Numele magazinului („ShopExpert RO”) și marca din domeniu („ShopExpert” pentru shopexpert.com).
     // Marca din domeniu contează doar ca nume propriu (cu majusculă): „scule.ro” nu e „scule electrice”.
@@ -92,6 +102,7 @@ export function extractMentions(
     if (foreignOnly.has(label)) continue;
     // „ShopExpert (shopexpert.ro)”: numele merge cu adresa scrisă lângă el, nu cu magazinul de pe alt TLD (KNOWLEDGE A21).
     if (domainsInText.some((d) => d !== s.domain && !d.endsWith(`.${s.domain}`) && brandLabel(d) === label && inMarket(d, country))) continue;
+    if (nameOwner.has(label) && nameOwner.get(label) !== s.domain) continue;
     const names: [string, boolean][] = [[s.name.toLowerCase(), false], ...(label.length >= 5 && !GENERIC_LABELS.has(label) ? [[label, true] as [string, boolean]] : [])];
     for (const [name, proper] of names) {
       if (name.length < 3) continue;
@@ -135,8 +146,10 @@ export function extractMentions(
     return { domain, name: h.name ?? world.stores.find((s) => s.domain === domain)?.name, position: i + 1, productTitle, statedPrice: pm ? parseNum(pm[1]) : undefined };
   });
 
-  // Magazine cunoscute care apar doar ca sursă citată (nu în text): poziție după cele din text
+  // Magazine cunoscute care apar doar ca sursă citată (nu în text): poziție după cele din text.
+  // Un rezultat al căutării pe care AI-ul nu l-a citat (`cited: false`) nu e o recomandare (KNOWLEDGE B66).
   for (const s of sources) {
+    if (s.cited === false) continue;
     const raw = domainOf(s.url);
     const d = raw && alias(raw);
     if (!d || IGNORE.has(d) || mentions.some((m) => m.domain === d)) continue;
@@ -176,8 +189,18 @@ export function cleanAnswer(answer: string) {
  * linkurile din mesajul de eroare (ex. platform.openai.com) nu sunt magazine.
  */
 export function runMentions(
-  run: { answer: string; sources: { url: string; title?: string }[]; model: string | null; query?: string; language?: string | null },
+  run: { answer: string; sources: RunSource[]; model: string | null; provider?: string; query?: string; language?: string | null },
   world: { stores: KnownStore[]; products: KnownProduct[]; ownDomains?: string[] },
 ): Mention[] {
-  return run.model === ERROR_MODEL ? [] : extractMentions(run.answer, run.sources, world, run.query, run.language === "hu" ? "HU" : run.language === "ro" ? "RO" : undefined);
+  if (run.model === ERROR_MODEL) return [];
+  return extractMentions(run.answer, citedSources(run.sources, run.provider), world, run.query, run.language === "hu" ? "HU" : run.language === "ro" ? "RO" : undefined);
+}
+
+/**
+ * Sursele cu marcajul „citată / doar găsită”. Rulările Claude salvate înainte de marcaj aveau ca surse toate rezultatele
+ * căutării, nu citările: le socotim necitate, ca un rezultat nefolosit să nu devină „te recomandă” (KNOWLEDGE B66).
+ */
+export function citedSources(sources: RunSource[], provider?: string): RunSource[] {
+  if (provider !== "claude" || sources.some((s) => s.cited !== undefined)) return sources;
+  return sources.map((s) => ({ ...s, cited: false }));
 }

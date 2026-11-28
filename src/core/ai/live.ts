@@ -105,13 +105,23 @@ export const claude: Runner = {
           }),
     });
     let answer = "";
-    const sources: { url: string; title?: string }[] = [];
+    // Claude întoarce toate rezultatele căutării, nu doar ce a folosit: citările din text sunt sursele reale ale răspunsului.
+    // Restul rezultatelor le păstrăm (ce a „văzut” AI-ul), marcate `cited: false`, ca să nu devină recomandări (KNOWLEDGE B66).
+    const cited = new Map<string, string | undefined>();
+    const results: { url: string; title?: string }[] = [];
     for (const b of res.content) {
-      if (b.type === "text") answer += b.text;
+      if (b.type === "text") {
+        answer += b.text;
+        for (const c of b.citations ?? []) if (c.type === "web_search_result_location" && !cited.has(c.url)) cited.set(c.url, c.title ?? undefined);
+      }
       if (b.type === "web_search_tool_result" && Array.isArray(b.content)) {
-        for (const r of b.content) if (r.type === "web_search_result") sources.push({ url: r.url, title: r.title });
+        for (const r of b.content) if (r.type === "web_search_result") results.push({ url: r.url, title: r.title });
       }
     }
+    const sources = [
+      ...[...cited].map(([url, title]) => ({ url, title, cited: true })),
+      ...results.filter((r) => !cited.has(r.url)).map((r) => ({ ...r, cited: false })),
+    ];
     if (res.stop_reason === "refusal") answer = answer || "(Claude a refuzat întrebarea.)";
     const u = res.usage;
     const [pin, pout] = CLAUDE_PRICES[tier];

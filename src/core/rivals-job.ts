@@ -39,7 +39,7 @@ export async function detectRivals(projectId: string) {
   const fresh = new Map<string, Mention[]>();
   for (const r of rows) {
     if (fresh.has(r.run.id)) continue;
-    const ms = runMentions({ ...r.run, sources: r.run.sources as { url: string; title?: string }[] }, world);
+    const ms = runMentions(r.run, world);
     fresh.set(r.run.id, ms);
     if (JSON.stringify(ms) !== JSON.stringify(r.run.mentions)) await db.update(schema.runs).set({ mentions: ms }).where(eq(schema.runs.id, r.run.id));
   }

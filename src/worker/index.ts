@@ -84,8 +84,9 @@ async function handle(kind: string, payload: Record<string, string>) {
     }
     case "focus": {
       const r = await computeFocus(payload.projectId);
-      // Set nou → întrebările propuse se aleg din el. Doar la schimbare: „prompts” pune „focus” la coadă, fără buclă.
-      if (r.changed) await enqueue("prompts", { projectId: payload.projectId });
+      // Setul nou NU schimbă acum întrebările urmărite: lista rămâne fixă până la rularea programată, care o reface
+      // (runProject → refreshPrompts) și o întreabă imediat. Altfel noaptea se schimbau 7–12 întrebări fără răspuns,
+      // iar cifrele din panou scădeau la 19 din 30 de întrebări (KNOWLEDGE B66).
       // Alegere nouă în Setări: auditul se reface, ca scorul „Produse focus” să o arate.
       if (payload.then === "audit") await enqueue("audit", { projectId: payload.projectId });
       return r;

@@ -50,6 +50,13 @@ function EngineCard({ e, links }: { e: EngineView; links: EvidenceLinks }) {
         <Row label="Apari în">
           <TextLink href={links.answers(e.provider, "apari")}>{e.hits} din {e.answers} răspunsuri</TextLink>
         </Row>
+        {e.sister && (
+          <Row label="Marca ta, pe alt site">
+            <span title="Același nume de magazin, alt domeniu: AI-ul te recomandă, dar trimite cumpărătorul pe celălalt site. Nu intră în cifra ta.">
+              {e.sister.domain} · {e.sister.answers} {e.sister.answers === 1 ? "răspuns" : "răspunsuri"}
+            </span>
+          </Row>
+        )}
         <Row label="Locul tău, în medie">{e.avgPosition !== null ? `#${e.avgPosition.toLocaleString("ro-RO")}` : "–"}</Row>
         <Row label="În locul tău">
           {e.instead ? <TextLink href={links.rivals(e.provider)}>{e.instead.name} ({e.instead.times}×)</TextLink> : <span className="text-muted">nimeni</span>}
