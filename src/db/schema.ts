@@ -90,6 +90,7 @@ export const projects = pgTable("projects", {
   rivalsCheckedAt: timestamp("rivals_checked_at", { withTimezone: true }), // ultima căutare automată de concurenți în răspunsurile AI
   productAiAt: timestamp("product_ai_at", { withTimezone: true }), // ultimul calcul al vizibilității pe produs (worker)
   productAiAnswers: integer("product_ai_answers"), // câte răspunsuri AI au intrat în acel calcul (numitorul procentelor)
+  ownDomains: jsonb("own_domains").$type<string[]>().notNull().default([]), // alte adrese ale ACELUIAȘI magazin (domeniu vechi, migrare): contează ca „tu” (KNOWLEDGE B67)
   onboarding: jsonb("onboarding").$type<Onboarding>(), // testul gratuit de la prima logare; gol = magazin obișnuit
   fixAutoThreshold: integer("fix_auto_threshold"), // reparațiile de produs cu încredere de cel puțin atât se aplică singure; gol = oprit
   fixesCheckedAt: timestamp("fixes_checked_at", { withTimezone: true }), // ultima căutare de reparații de produs

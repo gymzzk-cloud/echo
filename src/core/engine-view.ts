@@ -97,13 +97,21 @@ export const MIN_COMMON_PROMPTS = 2;
  */
 export function compareSameQuestions(rows: EngineRow[], domain: string, mode: "last" | "first" = "last"): SameQuestions | null {
   const byDay = new Map<string, Map<string, boolean>>();
+  // Un răspuns fără căutare și unul cu căutare nu se compară: diferența ar veni din model, nu din magazin (KNOWLEDGE A57).
+  const noSearch = new Map<string, Set<string>>();
   for (const r of rows.filter(countsAsRecommendation)) {
     const key = `${r.run.provider}|${r.promptId}`;
     const hit = ((r.run.mentions as Mention[]) ?? []).some((m) => m.domain === domain);
     const day = byDay.get(r.run.runDate) ?? new Map<string, boolean>();
     day.set(key, (day.get(key) ?? false) || hit);
     byDay.set(r.run.runDate, day);
+    if (answeredWithoutSearch(r.run.model)) {
+      const ns = noSearch.get(r.run.runDate) ?? new Set<string>();
+      ns.add(key);
+      noSearch.set(r.run.runDate, ns);
+    }
   }
+  const searchOf = (day: string, key: string) => noSearch.get(day)?.has(key) ?? false;
   const days = [...byDay.keys()].sort();
   if (days.length < 2) return null;
   const to = days.at(-1)!;
@@ -111,7 +119,7 @@ export function compareSameQuestions(rows: EngineRow[], domain: string, mode: "l
   const candidates = mode === "last" ? days.slice(0, -1).reverse() : days.slice(0, -1);
   for (const from of candidates) {
     const prev = byDay.get(from)!;
-    const common = [...last.keys()].filter((k) => prev.has(k));
+    const common = [...last.keys()].filter((k) => prev.has(k) && searchOf(from, k) === searchOf(to, k));
     if (common.length < MIN_COMMON_PROMPTS) continue;
     const fromVis = pct(common.filter((k) => prev.get(k)).length, common.length);
     const toVis = pct(common.filter((k) => last.get(k)).length, common.length);

@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "own_domains" jsonb DEFAULT '[]'::jsonb NOT NULL;

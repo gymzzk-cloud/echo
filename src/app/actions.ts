@@ -15,6 +15,7 @@ import { setProductTracked } from "@/core/tracked-prompts";
 import { promptLimit } from "@/core/prompts";
 import { claimStore, noteAuditRequest, recentAudit } from "@/core/stores";
 import { invalidateWorld } from "@/core/ai/engine";
+import { cleanOwnDomain } from "@/core/own-mentions";
 import type { ConnectorKind } from "@/core/connectors";
 
 export type FormState = { error?: string; ok?: string } | undefined;
@@ -260,6 +261,42 @@ export async function removeCompetitor(form: FormData) {
   invalidateWorld();
   revalidatePath("/panou/setari");
   revalidatePath("/panou/vizibilitate");
+}
+
+/**
+ * Adresele aceluiași magazin (domeniu vechi, migrare): contează ca „tu” în toate cifrele (KNOWLEDGE B67).
+ * Salvează doar lista; cifrele se recalculează în worker (panel, concurenți), nu în cerere.
+ */
+export async function addOwnDomain(_: FormState, form: FormData): Promise<FormState> {
+  const projectId = String(form.get("projectId"));
+  await ownProject(projectId);
+  const d = cleanOwnDomain(String(form.get("domain") ?? ""));
+  if (!d) return { error: "Scrie o adresă validă, de exemplu magazin.ro." };
+  const [p] = await db.select({ domain: schema.projects.domain, own: schema.projects.ownDomains }).from(schema.projects).where(eq(schema.projects.id, projectId));
+  if (!p) return { error: "Magazinul nu există." };
+  if (d === p.domain || p.own.includes(d)) return { ok: `${d} e deja adresa magazinului tău.` };
+  await db.update(schema.projects).set({ ownDomains: [...p.own, d].slice(0, 10) }).where(eq(schema.projects.id, projectId));
+  // Nu e concurent: îl scoatem din listă, dacă fusese adăugat.
+  await db.delete(schema.competitors).where(and(eq(schema.competitors.projectId, projectId), eq(schema.competitors.domain, d)));
+  await ownDomainsChanged(projectId);
+  return { ok: `${d} contează de acum ca magazinul tău. Recalculăm cifrele.` };
+}
+
+export async function removeOwnDomain(form: FormData) {
+  const projectId = String(form.get("projectId"));
+  await ownProject(projectId);
+  const d = String(form.get("domain") ?? "");
+  const [p] = await db.select({ own: schema.projects.ownDomains }).from(schema.projects).where(eq(schema.projects.id, projectId));
+  if (!p) return;
+  await db.update(schema.projects).set({ ownDomains: p.own.filter((x) => x !== d) }).where(eq(schema.projects.id, projectId));
+  await ownDomainsChanged(projectId);
+}
+
+async function ownDomainsChanged(projectId: string) {
+  invalidateWorld();
+  await enqueue("rivals", { projectId });
+  await enqueue("panel", { projectId });
+  revalidatePath("/panou", "layout");
 }
 
 const PromptInput = z.object({

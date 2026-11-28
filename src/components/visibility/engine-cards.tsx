@@ -42,7 +42,7 @@ function EngineCard({ e, links }: { e: EngineView; links: EvidenceLinks }) {
       <p className="mt-1 text-xs text-muted">din răspunsuri te numesc</p>
       {e.noSearch > 0 && (
         <p className="mt-1 text-xs text-warn">
-          {e.noSearch === e.answers ? "Toate" : `${e.noSearch} din ${e.answers}`} răspunsuri sunt fără căutare pe Google, din memoria modelului: nu arată ce găsește acum un cumpărător.
+          {e.noSearch === e.answers ? "Toate răspunsurile" : `${e.noSearch} din ${e.answers} răspunsuri`} sunt fără căutare pe Google, din memoria modelului: nu arată ce găsește acum un cumpărător.
         </p>
       )}
       {e.deltaBase && (
@@ -57,9 +57,10 @@ function EngineCard({ e, links }: { e: EngineView; links: EvidenceLinks }) {
         </Row>
         {e.sister && (
           <Row label="Marca ta, pe alt site">
-            <span title="Același nume de magazin, alt domeniu: AI-ul te recomandă, dar trimite cumpărătorul pe celălalt site. Nu intră în cifra ta.">
+            <span title="Același nume de magazin, alt domeniu. Nu intră în cifra ta până nu confirmi în Setări că e tot magazinul tău.">
               {e.sister.domain} · {e.sister.answers} {e.sister.answers === 1 ? "răspuns" : "răspunsuri"}
             </span>
+            <TextLink href="/panou/setari" className="block text-xs">E tot magazinul tău? Adaug-o</TextLink>
           </Row>
         )}
         <Row label="Locul tău, în medie">{e.avgPosition !== null ? `#${e.avgPosition.toLocaleString("ro-RO")}` : "–"}</Row>

@@ -49,8 +49,8 @@ export async function loadWorld(): Promise<World> {
   const w: World = {
     stores: [...stores.values()],
     products: prods.map(({ gtin, mpn, ...p }) => ({ ...p, price: p.price ? parseFloat(p.price) : null, codes: [gtin, mpn].filter((c): c is string => !!c).map((c) => normalizeText(c)) })),
-    // Adresele confirmate în onboarding (redirecționări, domenii vechi) contează tot ca magazinul tău.
-    ownDomains: projects.flatMap((p) => [p.domain, ...(p.onboarding?.aliases ?? [])]),
+    // Adresele confirmate în onboarding sau în Setări (redirecționări, domenii vechi) contează tot ca magazinul tău (B67).
+    ownDomains: projects.flatMap((p) => [p.domain, ...(p.onboarding?.aliases ?? []), ...(p.ownDomains ?? [])]),
   };
   worldCache = { at: Date.now(), w };
   return w;
@@ -118,9 +118,12 @@ export async function runQuery(provider: Provider, input: RunInput, world?: Worl
     answer: cleanAnswer(out.answer), sources: out.sources, mentions, costUsd: out.costUsd.toFixed(5), inputTokens: out.inputTokens ?? 0, outputTokens: out.outputTokens ?? 0, latencyMs: out.latencyMs, runDate: day,
   }).onConflictDoUpdate({
     target: [schema.runs.queryHash, schema.runs.provider, schema.runs.runDate],
-    // Suprascriem doar o rulare cu eroare sau fără căutare; una reușită (scrisă între timp de alt job) rămâne.
+    // Suprascriem o rulare cu eroare; una fără căutare doar cu un răspuns care a căutat pe web. Un nou răspuns tot fără
+    // căutare (sau cu eroare) nu înlocuiește unul de dinainte: ar schimba modelul și ar muta cifrele fără motiv (KNOWLEDGE A57).
     set: { model: out.model, mode: out.mode, answer: cleanAnswer(out.answer), sources: out.sources, mentions, costUsd: out.costUsd.toFixed(5), inputTokens: out.inputTokens ?? 0, outputTokens: out.outputTokens ?? 0, latencyMs: out.latencyMs },
-    setWhere: dsql`${schema.runs.model} = ${ERROR_MODEL} or ${schema.runs.model} like ${"%" + NO_SEARCH_SUFFIX}`,
+    setWhere: out.model === ERROR_MODEL || answeredWithoutSearch(out.model)
+      ? dsql`${schema.runs.model} = ${ERROR_MODEL}`
+      : dsql`${schema.runs.model} = ${ERROR_MODEL} or ${schema.runs.model} like ${"%" + NO_SEARCH_SUFFIX}`,
   }).returning();
   if (row) return row;
   const again = await db.select().from(schema.runs)
