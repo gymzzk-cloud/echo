@@ -576,7 +576,7 @@ Fiecare punct e o corectură reală de la ZoZo (sau prinsă de noi și confirmat
 
 **B68. Gemini −24 pp din cauza modelului, nu a magazinului** *(28.11.2026, 22:17)*
 - Nu: ZoZo a activat plata, dar cheia era tot pe planul gratuit (429 „FreeTier limit: 20” pe 28.11, 22:02). La reîntrebare, Echo a înlocuit răspunsurile gemini-3-flash-preview fără căutare cu unele de la gemini-3.5-flash-lite, tot fără căutare, iar cardul a arătat 0% (−24 pp față de 24.11, când răspunsurile veneau de la alt model).
-- În schimb: un răspuns nou tot fără căutare (sau cu eroare) nu înlocuiește răspunsul zilei; doar unul care a căutat pe web îl înlocuiește (`runQuery`). Variația nu compară o întrebare cu căutare cu aceeași întrebare fără căutare (`compareSameQuestions`).
+- În schimb: un răspuns nou tot fără căutare (sau cu eroare) nu înlocuiește răspunsul zilei; doar unul care a căutat pe web îl înlocuiește (`runQuery`). Variația compară o întrebare doar între răspunsuri de la același model (`compareSameQuestions`): alt model sau căutare pornită/oprită = fără variație.
 - De ce: o scădere care vine din schimbarea modelului spune ceva fals despre magazin (A0).
 
 ---

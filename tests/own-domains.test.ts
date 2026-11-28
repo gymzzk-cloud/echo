@@ -50,4 +50,20 @@ describe("variația nu compară răspunsuri cu căutare cu răspunsuri fără (K
     ]);
     expect(compareSameQuestions(rows, ME)).toBeNull();
   });
+
+  it("Gemini fără căutare în ambele zile, dar alt model: tot fără variație", () => {
+    const rows: EngineRow[] = ["p1", "p2", "p3"].flatMap((p) => [
+      { promptId: p, intent: "produs", run: { provider: "gemini", runDate: "2026-11-24", model: "gemini-3-flash-preview (fără căutare)", mentions: [{ domain: ME, position: 1 }] } },
+      { promptId: p, intent: "produs", run: { provider: "gemini", runDate: "2026-11-28", model: "gemini-3.5-flash-lite (fără căutare)", mentions: [] } },
+    ]);
+    expect(compareSameQuestions(rows, ME)).toBeNull();
+  });
+
+  it("același model în ambele zile: variația rămâne", () => {
+    const rows: EngineRow[] = ["p1", "p2"].flatMap((p) => [
+      { promptId: p, intent: "produs", run: { provider: "claude", runDate: "2026-11-24", model: "claude-haiku-5-5", mentions: [] } },
+      { promptId: p, intent: "produs", run: { provider: "claude", runDate: "2026-11-28", model: "claude-haiku-5-5", mentions: [{ domain: ME, position: 1 }] } },
+    ]);
+    expect(compareSameQuestions(rows, ME)?.delta).toBe(100);
+  });
 });

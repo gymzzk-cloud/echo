@@ -20,9 +20,10 @@ export async function catalogBrands(projectId: string, limit = 30) {
  */
 export async function storeAliases(projectId: string) {
   // Din testul gratuit (onboarding.aliases) și din Setări („Adresele magazinului tău”, own_domains, KNOWLEDGE B67).
-  const r = await db.execute(dsql`select distinct domain from projects p,
-    jsonb_array_elements_text(coalesce(p.onboarding->'aliases', '[]'::jsonb) || coalesce(p.own_domains, '[]'::jsonb)) as domain
-    where p.id = ${projectId} and domain <> p.domain`);
+  // Alias explicit a(d): un „domain” simplu s-ar lega de p.domain și n-ar întoarce nimic.
+  const r = await db.execute(dsql`select distinct a.d as domain from projects p,
+    jsonb_array_elements_text(coalesce(p.onboarding->'aliases', '[]'::jsonb) || coalesce(p.own_domains, '[]'::jsonb)) as a(d)
+    where p.id = ${projectId} and a.d <> p.domain`);
   return (r as unknown as { domain: string }[]).map((x) => x.domain);
 }
 
