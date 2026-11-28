@@ -5,7 +5,7 @@ import { demoRun } from "./demo";
 import { cleanAnswer, runMentions } from "./extract";
 import { limitReason, limitUsage, recentRun, waitForSlot } from "./limits";
 import { LIVE } from "./live";
-import { ERROR_MODEL, PROVIDERS, type KnownProduct, type KnownStore, type Provider, type RunInput } from "./types";
+import { answeredWithoutSearch, ERROR_MODEL, NO_SEARCH_SUFFIX, PROVIDERS, type KnownProduct, type KnownStore, type Provider, type RunInput } from "./types";
 
 /**
  * Motorul comun pentru panou și căutare.
@@ -78,7 +78,8 @@ export async function runQuery(provider: Provider, input: RunInput, world?: Worl
     .where(and(eq(schema.runs.queryHash, qh), eq(schema.runs.provider, provider), eq(schema.runs.runDate, day)))
     .limit(1);
   // O rulare reușită azi se refolosește. Una cu eroare (AI căzut, parametru respins) se reîncearcă.
-  if (existing[0] && existing[0].model !== ERROR_MODEL) return existing[0];
+  // Un răspuns fără căutare pe web (Gemini fără cotă de căutare) se reîncearcă: poate între timp căutarea merge (KNOWLEDGE A57).
+  if (existing[0] && existing[0].model !== ERROR_MODEL && !answeredWithoutSearch(existing[0].model)) return existing[0];
 
   const w = world ?? (await loadWorld());
   const runner = LIVE[provider];
@@ -117,9 +118,9 @@ export async function runQuery(provider: Provider, input: RunInput, world?: Worl
     answer: cleanAnswer(out.answer), sources: out.sources, mentions, costUsd: out.costUsd.toFixed(5), inputTokens: out.inputTokens ?? 0, outputTokens: out.outputTokens ?? 0, latencyMs: out.latencyMs, runDate: day,
   }).onConflictDoUpdate({
     target: [schema.runs.queryHash, schema.runs.provider, schema.runs.runDate],
-    // Suprascriem doar o rulare cu eroare; una reușită (scrisă între timp de alt job) rămâne.
+    // Suprascriem doar o rulare cu eroare sau fără căutare; una reușită (scrisă între timp de alt job) rămâne.
     set: { model: out.model, mode: out.mode, answer: cleanAnswer(out.answer), sources: out.sources, mentions, costUsd: out.costUsd.toFixed(5), inputTokens: out.inputTokens ?? 0, outputTokens: out.outputTokens ?? 0, latencyMs: out.latencyMs },
-    setWhere: dsql`${schema.runs.model} = ${ERROR_MODEL}`,
+    setWhere: dsql`${schema.runs.model} = ${ERROR_MODEL} or ${schema.runs.model} like ${"%" + NO_SEARCH_SUFFIX}`,
   }).returning();
   if (row) return row;
   const again = await db.select().from(schema.runs)
