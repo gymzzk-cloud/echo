@@ -71,7 +71,7 @@ export async function detectRivals(projectId: string) {
  * Când s-au schimbat ultima dată regulile de citire a răspunsurilor (mențiuni, păreri). Magazinele citite
  * înainte se recitesc la următoarea programare, fără să aștepte 24 de ore. Se mută la fiecare schimbare de reguli.
  */
-export const EXTRACT_RULES_CHANGED_AT = new Date("2026-11-23T13:15:00Z");
+export const EXTRACT_RULES_CHANGED_AT = new Date("2026-11-28T21:00:00Z");
 
 /** Magazinele cu răspunsuri AI, necăutate de concurenți în ultimele 24 de ore (pentru programarea workerului). */
 export async function projectsDueForRivals() {

@@ -36,15 +36,54 @@ export function brandLabel(domain: string) {
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const wordRe = (w: string) => new RegExp(`(^|[^a-z0-9ăâîșț])${escapeRe(w)}([^a-z0-9ăâîșț]|$)`, "i");
 
-/** Prima apariție a cuvântului `w` în text; cu `proper`, doar dacă începe cu majusculă. -1 dacă lipsește. */
-function firstWord(text: string, w: string, proper = false) {
+/**
+ * Prima apariție a cuvântului `w` în text; cu `proper`, doar scris ca nume propriu (cu cel puțin o majusculă:
+ * „ShopExpert”, „Shopexpert”, dar și „shopExpert”, cum a scris ChatGPT pe 28.11.2026, KNOWLEDGE B69). -1 dacă lipsește.
+ * `skip`: zonele de text în care o mențiune nu contează (întrebările AI-ului către cumpărător, B69).
+ */
+function firstWord(text: string, w: string, proper = false, skip: Span[] = []) {
   for (const m of text.matchAll(new RegExp(wordRe(w).source, "gi"))) {
     const at = m.index! + m[1].length;
     // Parte dintr-o adresă („ShopExpert.ro”, „www.shopexpert.com”): domeniul se recunoaște separat, ca magazin distinct.
     if (/^\.[a-z]{2,}/i.test(text.slice(at + w.length)) || /[./@]$/.test(text.slice(0, at))) continue;
-    if (!proper || /\p{Lu}/u.test(text[at])) return at;
+    if (inSpans(at, skip)) continue;
+    if (!proper || /\p{Lu}/u.test(text.slice(at, at + w.length))) return at;
   }
   return -1;
+}
+
+export type Span = [number, number];
+const inSpans = (i: number, spans: Span[]) => spans.some(([a, b]) => i >= a && i < b);
+
+/** Începutul unei oferte de ajutor a AI-ului: „Dacă vrei, pot:”, „Vrei să verific…”, „Spune-mi…”, „Ha szeretnéd…”. */
+const OFFER_START = /^(?:dac[ăa] (?:vrei|vre[țţt]i|dore[șşs]ti|dori[țţt]i)|vrei|vre[țţt]i|dore[șşs]ti|dori[țţt]i|spune(?:-mi|[țţt]i-mi)|pot s[ăa]|[îi][țţt]i pot|v[ăa] pot|te pot|ce preferi|ce prefera[țţt]i|ha szeretn|szeretn[ée]|seg[íi]thetek)/i;
+const BULLET = /^\s*(?:[-*•]|\d+[.)])\s+/;
+
+/**
+ * Zonele în care AI-ul îl întreabă pe cumpărător sau își oferă ajutorul („Vrei să verific la eMAG, Dedeman?”,
+ * „Dacă vrei, pot: - verifica la un magazin anume (eMAG, Dedeman…)”). Magazinele numite acolo sunt exemple de întrebare,
+ * nu recomandări (ShopExpert RO, ChatGPT, 28.11.2026: Dedeman „în locul tău” de 13 ori, mult din astfel de întrebări; KNOWLEDGE B69).
+ * Un rând cu link nu e niciodată o astfel de zonă: acolo AI-ul dă o sursă.
+ */
+export function askSpans(text: string): Span[] {
+  const spans: Span[] = [];
+  let at = 0;
+  let underOffer = false;
+  for (const line of text.split("\n")) {
+    const start = at;
+    at += line.length + 1;
+    const t = line.replace(BULLET, "").replace(/^[#>*_\s]+/, "").trim();
+    if (!t) continue;
+    if (/https?:\/\/|\]\(/.test(line)) { underOffer = false; continue; }
+    const bullet = BULLET.test(line);
+    if (underOffer && bullet) { spans.push([start, start + line.length]); continue; }
+    underOffer = false;
+    // Un rând-ofertă care deschide o listă („Dacă vrei, pot:”): rândul și punctele de sub el.
+    if (OFFER_START.test(t) && /[:?]$/.test(t)) { spans.push([start, start + line.length]); underOffer = /:$/.test(t); continue; }
+    // Altfel, doar propozițiile-întrebare din rând.
+    for (const m of line.matchAll(/[^.?!]*\?/g)) spans.push([start + m.index!, start + m.index! + m[0].length]);
+  }
+  return spans;
 }
 
 function parseNum(s: string) {
@@ -80,9 +119,10 @@ export function extractMentions(
   for (const d of domainsInText) if (!inMarket(d, country)) foreignOnly.add(brandLabel(d));
   for (const d of domainsInText) if (inMarket(d, country)) foreignOnly.delete(brandLabel(d));
 
+  const asks = askSpans(text);
   for (const m of text.matchAll(DOMAIN_RE)) {
     const d = alias(m[1].toLowerCase().replace(/^www\./, ""));
-    if (IGNORE.has(d) || d.length < 5) continue;
+    if (IGNORE.has(d) || d.length < 5 || inSpans(m.index!, asks)) continue;
     if (!hits.has(d) || hits.get(d)!.idx > m.index!) hits.set(d, { idx: m.index! });
   }
   // Numele mărcii scris fără adresă („Shopexpert: 449 lei”) când marca are mai multe site-uri (shopexpert.com, shopexpert.ro):
@@ -106,7 +146,7 @@ export function extractMentions(
     const names: [string, boolean][] = [[s.name.toLowerCase(), false], ...(label.length >= 5 && !GENERIC_LABELS.has(label) ? [[label, true] as [string, boolean]] : [])];
     for (const [name, proper] of names) {
       if (name.length < 3) continue;
-      const i = firstWord(text, name, proper);
+      const i = firstWord(text, name, proper, asks);
       const d = alias(s.domain);
       if (i >= 0 && (!hits.has(d) || hits.get(d)!.idx > i)) hits.set(d, { idx: i, name: d === s.domain ? s.name : hits.get(d)?.name });
     }
@@ -122,7 +162,7 @@ export function extractMentions(
     const label = sourceLabel(d);
     if (!label || q.includes(label)) continue;
     // Doar ca nume propriu (cu majusculă), ca „scule.ro” să nu se potrivească pe „scule electrice”.
-    const at = firstWord(text, label, true);
+    const at = firstWord(text, label, true, asks);
     if (at >= 0) hits.set(d, { idx: at, name: text.slice(at, at + label.length) });
   }
 
