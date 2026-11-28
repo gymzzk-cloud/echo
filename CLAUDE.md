@@ -17,7 +17,7 @@ Toate funcțiile sunt în `docs/FUNCTII.md`, planul tehnic în `docs/PLAN-TEHNIC
 
 - Orice afirmație din panou vine din feed-ul real, din răspunsurile AI salvate sau din pagina live, cu link spre dovadă. Nimic din presupuneri.
 - O verificare care n-a putut fi făcută (timeout, firewall, structură nerecunoscută) are starea `unknown` („nu am putut verifica”): nu spune „lipsește”, nu intră în scor, nu creează acțiuni.
-- „Te recomandă” vine doar din ce AI-ul a scris sau a citat: un rezultat al căutării necitat nu e o recomandare, numele mărcii fără adresă merge la site-ul citit, iar întrebările despre magazin (numele e în întrebare) nu intră în cifră. Lista de întrebări rămâne fixă între rulări (KNOWLEDGE B66).
+- „Te recomandă” vine doar din ce AI-ul a scris sau a citat: un rezultat al căutării necitat nu e o recomandare, numele mărcii fără adresă merge la site-ul citit, iar întrebările despre magazin (numele e în întrebare) nu intră în cifră. Lista de întrebări rămâne fixă între rulări (KNOWLEDGE B66). Adresele aceluiași magazin declarate în Setări (ex. domeniul vechi) contează ca magazinul în toate cifrele (B67).
 - Nimic nu e „gata” până nu e verificat pe producție pe ShopExpert RO (magazinul etalon). Workerul rulează `golden_check` (`src/core/golden.ts`) după fiecare publicare; rezultatul e în /admin/magazine.
 
 ## Priorități, în ordinea asta

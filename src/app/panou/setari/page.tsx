@@ -7,7 +7,7 @@ import { providerLabel } from "@/core/ai/types";
 import { Badge, btn, Card, Field, FileInput, FormActions, IconButton, Input, ListRow, Notice, PageHeader, Select, SubCard } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
 import { ActionForm } from "@/components/forms";
-import { addCompetitor, addPrompt, connectFeed, removeCompetitor, removeConnection, syncNow, togglePrompt, uploadFeed } from "@/app/actions";
+import { addCompetitor, addOwnDomain, addPrompt, connectFeed, removeCompetitor, removeConnection, removeOwnDomain, syncNow, togglePrompt, uploadFeed } from "@/app/actions";
 import { FEED_HINTS } from "@/core/connectors/platforms";
 import { dateShort } from "@/lib/format";
 import { busyKinds, syncingConnections } from "@/core/jobs";
@@ -105,6 +105,25 @@ export default async function Settings() {
       </Card>
 
       <FocusCard projectId={project.id} cfg={project.focusConfig ?? null} busy={busy.has("focus")} site={project.focusConfig?.counts?.inStock ? null : await siteCategoryEstimate(project.id)} />
+
+      <Card title={`Adresele magazinului tău (${1 + (project.ownDomains ?? []).length})`} description={<CardHelp id="settings.ownDomains" />}>
+        <ul className="mb-4 flex flex-wrap gap-2">
+          <li className="flex min-w-0 max-w-full items-center rounded-full border border-border px-3 py-1 text-sm"><span className="truncate">{project.domain}</span> <span className="ml-1 text-xs text-muted">principală</span></li>
+          {(project.ownDomains ?? []).map((d) => (
+            <li key={d} className="flex min-w-0 max-w-full items-center gap-1 rounded-full border border-border pl-3 text-sm">
+              <span className="truncate">{d}</span>
+              <form action={removeOwnDomain}>{hidden}<input type="hidden" name="domain" value={d} /><IconButton label={`Scoate ${d}`}>×</IconButton></form>
+            </li>
+          ))}
+        </ul>
+        <ActionForm action={addOwnDomain} className="grid items-start gap-4 md:grid-cols-[1fr_auto]">
+          {hidden}
+          <Field label="Altă adresă a aceluiași magazin" hint="Ex. domeniul vechi, în curs de mutare. Nu adăuga alte magazine ale tale: ele se analizează separat.">
+            <Input name="domain" autoComplete="off" placeholder="magazin.ro" required />
+          </Field>
+          <FormActions><SubmitButton variant="secondary" pendingText="Adaug…">Adaugă adresa</SubmitButton></FormActions>
+        </ActionForm>
+      </Card>
 
       <Card title={`Concurenți (${comps.length})`} description="Îi comparăm cu tine în fiecare zi. Adăugăm automat magazinele pe care AI-urile le recomandă în locul tău sau înaintea ta. Dacă scoți unul, nu-l mai adăugăm.">
         <ul className="mb-4 flex flex-wrap gap-2">

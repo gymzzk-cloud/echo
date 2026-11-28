@@ -1,6 +1,8 @@
 import { and, eq, getTableColumns, gte, isNull, ne, sql as dsql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { ERROR_MODEL } from "./ai/types";
+import { withOwnMentions } from "./own-mentions";
+import { storeDomains } from "./store-context";
 
 /**
  * Datele de bază pentru un proiect într-o perioadă: rulările întrebărilor lui.
@@ -25,9 +27,12 @@ export async function projectRuns(projectId: string, fromDay: string, opts: { wi
   const run = opts.answers === false
     ? { ...getTableColumns(schema.runs), answer: dsql<string>`case when ${schema.runs.model} = ${ERROR_MODEL} or ${schema.prompts.intent} = 'brand' then ${schema.runs.answer} else '' end` }
     : schema.runs;
-  return db.select({ run, promptId: schema.prompts.id, prompt: schema.prompts.text, category: schema.prompts.category, intent: schema.prompts.intent })
+  const [rows, own] = await Promise.all([db.select({ run, promptId: schema.prompts.id, prompt: schema.prompts.text, category: schema.prompts.category, intent: schema.prompts.intent })
     .from(schema.promptRuns)
     .innerJoin(schema.runs, eq(schema.runs.id, schema.promptRuns.runId))
     .innerJoin(schema.prompts, eq(schema.prompts.id, schema.promptRuns.promptId))
-    .where(and(eq(schema.prompts.projectId, projectId), gte(schema.runs.runDate, fromDay), ok, cur)).orderBy(schema.runs.runDate);
+    .where(and(eq(schema.prompts.projectId, projectId), gte(schema.runs.runDate, fromDay), ok, cur)).orderBy(schema.runs.runDate),
+    storeDomains(projectId)]);
+  // Adresele aceluiași magazin (domeniu vechi) contează ca magazinul: o singură mențiune, pe domeniul lui (KNOWLEDGE B67).
+  return withOwnMentions(rows, own.domain, own.aliases);
 }

@@ -3,6 +3,9 @@ import { db, schema } from "@/db";
 import { ERROR_MODEL } from "./ai/types";
 import { currentPrompt } from "./project-runs";
 import { failureReason } from "./ai/errors";
+import { mergeOwnMentions } from "./own-mentions";
+import { storeDomains } from "./store-context";
+import type { Mention } from "@/db/schema";
 import type { DayStat, EngineFailure, EngineProducts, EngineRow } from "./engine-view";
 
 /**
@@ -16,16 +19,16 @@ const Q = schema.prompts;
 
 /** Rulările întrebărilor din lista curentă a magazinului, fără textul răspunsului (doar motivul, pentru cele eșuate). */
 export async function engineRuns(projectId: string, fromDay: string) {
-  const all = await db.select({
+  const [all, own] = await Promise.all([db.select({
     promptId: Q.id, intent: Q.intent, provider: R.provider, model: R.model, runDate: R.runDate, mentions: R.mentions, failed: dsql<boolean>`${R.model} = ${ERROR_MODEL}`,
     error: dsql<string | null>`case when ${R.model} = ${ERROR_MODEL} then left(${R.answer}, 500) end`,
   }).from(PR).innerJoin(R, eq(R.id, PR.runId)).innerJoin(Q, eq(Q.id, PR.promptId))
-    .where(and(eq(Q.projectId, projectId), gte(R.runDate, fromDay), currentPrompt()));
+    .where(and(eq(Q.projectId, projectId), gte(R.runDate, fromDay), currentPrompt())), storeDomains(projectId)]);
   const rows: EngineRow[] = [];
   const failed: EngineFailure[] = [];
   for (const r of all) {
     if (r.failed) failed.push({ provider: r.provider, runDate: r.runDate, reason: failureReason(r.error ?? "") });
-    else rows.push({ promptId: r.promptId, intent: r.intent, run: { provider: r.provider, runDate: r.runDate, mentions: r.mentions, model: r.model } });
+    else rows.push({ promptId: r.promptId, intent: r.intent, run: { provider: r.provider, runDate: r.runDate, mentions: mergeOwnMentions((r.mentions as Mention[]) ?? [], own.domain, own.aliases), model: r.model } });
   }
   return { rows, failed };
 }

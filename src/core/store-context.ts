@@ -19,8 +19,17 @@ export async function catalogBrands(projectId: string, limit = 30) {
  * Alte magazine ale aceluiași proprietar NU sunt incluse: se analizează ca magazine distincte (ZoZo, 24.11.2026, KNOWLEDGE A21).
  */
 export async function storeAliases(projectId: string) {
-  const r = await db.execute(dsql`select jsonb_array_elements_text(coalesce(onboarding->'aliases', '[]'::jsonb)) as domain from projects where id = ${projectId}`);
+  // Din testul gratuit (onboarding.aliases) și din Setări („Adresele magazinului tău”, own_domains, KNOWLEDGE B67).
+  const r = await db.execute(dsql`select distinct domain from projects p,
+    jsonb_array_elements_text(coalesce(p.onboarding->'aliases', '[]'::jsonb) || coalesce(p.own_domains, '[]'::jsonb)) as domain
+    where p.id = ${projectId} and domain <> p.domain`);
   return (r as unknown as { domain: string }[]).map((x) => x.domain);
+}
+
+/** Domeniul magazinului și celelalte adrese ale lui, pentru citirile care numără „te recomandă”. */
+export async function storeDomains(projectId: string) {
+  const [r] = await db.execute(dsql`select domain from projects where id = ${projectId}`) as unknown as { domain: string }[];
+  return { domain: r?.domain ?? "", aliases: await storeAliases(projectId) };
 }
 
 /**
