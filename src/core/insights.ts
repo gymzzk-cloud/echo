@@ -1,5 +1,5 @@
 import { compareSameQuestions, latestAnswers } from "./engine-view";
-import { isLookalike } from "./ai/lookalike";
+import { isLookalike, storeLabel } from "./ai/lookalike";
 import { and, asc, desc, eq, gte, ilike, inArray, sql as dsql, type SQL } from "drizzle-orm";
 import { canAct, localMarketplace, sourceGroup, sourceKind, type SourceCtx } from "./source-kind";
 import { db, schema } from "@/db";
@@ -63,7 +63,7 @@ export function perPrompt(rows: Rows, domain: string, failed: Rows = []) {
     const e = map.get(r.promptId) ?? { prompt: r.prompt, category: r.category, intent: r.intent, byProvider: {} };
     const ms = r.run.mentions as Mention[];
     const failure = r.run.model === ERROR_MODEL ? failureReason(r.run.answer) : null;
-    e.byProvider[r.run.provider] = { me: failure ? null : ms.find((m) => m.domain === domain)?.position ?? null, top: ms.slice(0, 3).map((m) => m.name ?? m.domain),
+    e.byProvider[r.run.provider] = { me: failure ? null : ms.find((m) => m.domain === domain)?.position ?? null, top: ms.slice(0, 3).map((m) => storeLabel(m, [domain])),
       // Site cu nume aproape ca al tău, dar alt site (B59): AI-ul te-a confundat cu el.
       lookalikes: failure ? [] : [...new Set(ms.map((m) => m.domain).filter((d) => isLookalike(d, domain)))], runId: r.run.id, answer: cleanAnswer(r.run.answer), failure };
     map.set(r.promptId, e);

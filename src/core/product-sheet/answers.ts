@@ -1,6 +1,7 @@
 import type { Mention } from "@/db/schema";
 import { isOwnBrand, MARKETPLACES } from "../rivals";
 import { isComparatorDomain } from "../source-kind";
+import { isSisterSite } from "../ai/lookalike";
 import type { ChannelReport } from "./channels";
 
 /**
@@ -47,7 +48,7 @@ export function asksClarification(answer: string) {
 export function competitorView(runs: SheetRun[], opts: { ownDomain: string; ownDomains: string[]; productUrl: string; namedRunIds: Set<string> }): CompetitorView {
   // Magazinul acesta (și același brand pe alt domeniu) vs. celelalte magazine ale clientului: nici unele nu sunt concurenți.
   const self = (d: string) => isOwnBrand(d, opts.ownDomain);
-  const own = (d: string) => self(d) || opts.ownDomains.includes(d);
+  const own = (d: string) => self(d) || opts.ownDomains.includes(d) || isSisterSite(d, [opts.ownDomain, ...opts.ownDomains]);
   const productPath = pathOf(opts.productUrl);
   const others = new Map<string, { domain: string; name: string; count: number; marketplace: boolean }>();
   const comps = new Map<string, number>();

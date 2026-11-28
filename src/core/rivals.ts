@@ -1,5 +1,6 @@
 import type { Mention } from "@/db/schema";
 import { brandLabel } from "./ai/extract";
+import { isSisterSite } from "./ai/lookalike";
 
 /**
  * Concurenții „care apar mai bine ca tine”, găsiți în răspunsurile AI deja salvate (fără apeluri AI noi).
@@ -106,4 +107,17 @@ export function pickAutoRivals(
   const room = Math.max(0, maxAuto - opts.autoCount);
   const tracked = new Set(opts.tracked), dismissed = new Set(opts.dismissed);
   return rivals.filter((r) => r.beats >= minBeats && !tracked.has(r.domain) && !dismissed.has(r.domain)).slice(0, room);
+}
+
+/**
+ * Celelalte site-uri cu aceeași marcă (shopexpert.ro pentru shopexpert.com) și în câte răspunsuri apar.
+ * Nu sunt concurenți și nici „tu” (A21, B65): le arătăm separat, după domeniu, ca să nu pară că marca ta te întrece.
+ */
+export function sisterSites(rows: RivalRow[], ownDomains: string[]) {
+  const acc = new Map<string, number>();
+  for (const r of rows) {
+    const ds = new Set(((r.run.mentions as Mention[]) ?? []).map((m) => m.domain).filter((d) => isSisterSite(d, ownDomains)));
+    for (const d of ds) acc.set(d, (acc.get(d) ?? 0) + 1);
+  }
+  return [...acc.entries()].map(([domain, answers]) => ({ domain, answers })).sort((a, b) => b.answers - a.answers || a.domain.localeCompare(b.domain));
 }

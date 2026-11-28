@@ -10,7 +10,7 @@ import { engineProducts, engineRuns, progressData } from "@/core/engine-view-rea
 import { Card, Chips, Empty, PageHeader, Table, TextLink, Td } from "@/components/ui";
 import { TrendChart } from "@/components/client";
 import { daysAgo } from "@/lib/util";
-import { rankRivals } from "@/core/rivals";
+import { rankRivals, sisterSites } from "@/core/rivals";
 import { RivalsCard } from "@/components/rivals-card";
 import { SentimentCard } from "@/components/sentiment-card";
 import { sampleQuotes, sentimentBoard } from "@/core/ai/sentiment";
@@ -139,6 +139,8 @@ async function DetailTab({ tab, project, days, ai, only, link }: Ctx & { tab: Ta
 
   // Concurenți
   const top = board.filter((b) => b.name !== "Tu").slice(0, 4);
+  const ownDomains = [project.domain, ...(await storeAliases(project.id))];
+  const mentioned = rows.flatMap((r) => ((r.run.mentions as { domain: string }[]) ?? []).map((m) => m.domain));
   const chart = trend(rows, project.domain, top.map((c) => c.domain));
   const topBrands = brandMentions(rows, await catalogBrands(project.id));
   return (
@@ -147,7 +149,7 @@ async function DetailTab({ tab, project, days, ai, only, link }: Ctx & { tab: Ta
       <Card title={`Evoluția vizibilității ${scope}`} description={<CardHelp id="vis.trend" />}>
         {chart.length > 1 ? <TrendChart data={chart} series={[{ key: "tu", label: "Tu", color: COLORS[0] }, ...top.map((c, i) => ({ key: c.domain, label: c.name, color: COLORS[i + 1] }))]} /> : <p className="text-sm text-muted">Graficul apare după a doua zi de măsurători.</p>}
       </Card>
-      <RivalsCard report={rankRivals(rows, project.domain, notRivals(rows.flatMap((r) => (r.run.mentions as { domain: string }[]).map((m) => m.domain)), { ownDomains: [project.domain, ...(await storeAliases(project.id))], brands: await catalogBrands(project.id) }))} projectId={project.id} projectName={project.name} competitors={base.competitors} />
+      <RivalsCard report={rankRivals(rows, project.domain, notRivals(mentioned, { ownDomains, brands: await catalogBrands(project.id) }))} sisters={sisterSites(rows, ownDomains)} projectId={project.id} projectName={project.name} competitors={base.competitors} />
       <Card title="Clasament: tu și concurenții urmăriți" description={`Pe ultimele ${days} zile, ${scope}, din ${rows.length} răspunsuri.`}>
         <Table head={["#", "Magazin", "Vizibilitate", "Mențiuni", "Poziția medie"]}>
           {board.map((b, i) => (

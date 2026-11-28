@@ -126,7 +126,7 @@
 20. **Recomandările sunt doar lucruri pe care magazinul le poate face.** *(ZoZo, 20.11.2026)* Recenzii, comparatoare, forumuri, presă, propriul site. La site-urile producătorilor, cel mult „intră în lista de distribuitori”.
 
 21. **Fiecare magazin se analizează singur; alte magazine ale aceluiași proprietar sunt magazine distincte.** *(ZoZo, 24.11.2026, înlocuiește regula din 20.11: „să nu fie magazinele mele aici, calculăm ca magazine distincte în analize … e ceva personalizat, să gândim general panoul, să fie folositor pentru orice magazin”)*
-    Cum: „tu” înseamnă doar domeniul magazinului analizat (pentru ShopExpert RO: shopexpert.com/ro). shopexpert.ro și hardlineconstruct.ro se socotesc ca orice alt magazin. Nicio regulă făcută pe măsura unui singur client.
+    Cum: „tu” înseamnă doar domeniul magazinului analizat (pentru ShopExpert RO: shopexpert.com/ro). shopexpert.ro și hardlineconstruct.ro se socotesc ca orice alt magazin. Nicio regulă făcută pe măsura unui singur client. Excepție (28.11.2026, B65): aceeași marcă pe alt domeniu (shopexpert.ro) nu e niciodată concurent și nu se afișează cu numele magazinului, ci după domeniu.
 
 ### A5. Viteză (prioritate de top)
 
@@ -552,6 +552,11 @@ Fiecare punct e o corectură reală de la ZoZo (sau prinsă de noi și confirmat
 - Nu: am bazat trezirea serverului (01:00–03:00 RO) doar pe programările GitHub Actions; pe 25.11 au rulat abia la 07:12 și 07:47 RO. ZoZo: „să nu fie adormit serverul când încearcă el”.
 - În schimb: workerul se cheamă singur pe adresa publică (`/api/health`) la 5 minute între 15:00 și 02:30 ora României (`src/core/keep-awake.ts`), deci odată trezit după-amiaza (de un client, de un job sau de GitHub, oricât ar întârzia) rămâne treaz până după descărcarea de noapte. Cele 750 de ore gratuite Render sunt pe tot contul ZoZo (și ai-widget-test-dashboard le folosește), deci fereastra rămâne ~11,5 h/zi; depășirea ar suspenda toate serviciile gratuite. Pe 26.11 s-a verificat în loguri că pingurile proprii țin serverul treaz (fereastra de doar 20:00–02:30 n-a mers: GitHub n-a trezit serverul seara).
 - De ce: o programare „la cel mai bun efort” nu e o garanție; ce trebuie să meargă la oră fixă stă în procesul nostru, nu într-un serviciu care poate întârzia.
+
+**B65. „În locul tău: ShopExpert” chiar la ShopExpert** *(28.11.2026, 21:04)*
+- Nu: pe cardul Claude din „Pe fiecare AI”, ShopExpert RO vedea „În locul tău: ShopExpert (5×)” și „Cel mai vizibil magazin: ShopExpert · 53%”. Era shopexpert.ro (12× în Concurenți: 6 în locul tău, 6 înaintea ta), afișat cu numele mărcii, ca un concurent. ZoZo: „la claude apare shopexpert in locul tau, cum ? cand shopexpert e contul .... omg”.
+- În schimb: regulă de sistem, pentru toate magazinele. Un domeniu cu exact aceeași marcă pe alt TLD (`isSisterSite`, `src/core/ai/lookalike.ts`) nu e niciodată concurent: nu apare la „În locul tău”, „Cel mai vizibil magazin”, în Concurenți sau la concurenții adăugați automat. Se arată separat, doar după domeniu („shopexpert.ro apare în N răspunsuri; are aceeași marcă, nu îl socotim concurent”), iar în dovezi tot după domeniu, nu cu numele magazinului. Cifra „te recomandă” rămâne doar a domeniului analizat (A21). Alte magazine ale proprietarului, cu altă marcă (hardlineconstruct.ro), rămân magazine distincte.
+- De ce: un nume identic cu al clientului pus la „în locul tău” arată ca o greșeală grosolană și strică încrederea în toate cifrele (A0).
 
 ---
 
