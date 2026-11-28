@@ -3,7 +3,7 @@ import { PROVIDERS } from "./ai/types";
 import { rankRivals } from "./rivals";
 import { sentimentBoard } from "./ai/sentiment";
 import { isSisterSite } from "./ai/lookalike";
-import { answeredWithoutSearch } from "./ai/types";
+import { answeredWithoutSearch, NO_SEARCH_SUFFIX } from "./ai/types";
 
 /**
  * „Pe fiecare AI”: cum te prezintă fiecare AI, unul lângă altul, din răspunsurile deja salvate (fără apeluri AI).
@@ -57,7 +57,35 @@ export type EngineView = {
   sister: { domain: string; answers: number } | null;
   /** Câte din răspunsurile de pe card au venit fără căutare pe web (din memoria modelului). Se socotesc, cu etichetă. */
   noSearch: number;
+  /**
+   * Cât de sigură e cifra: intervalul în care e, foarte probabil, procentul real (Wilson, 95%), pentru că fiecare întrebare
+   * e pusă o dată și un AI cu căutare pe web răspunde puțin altfel de la o zi la alta (KNOWLEDGE B69).
+   * Ex. ChatGPT 4 din 25: între 6% și 35%. Un salt de câteva procente între rulări intră de obicei în acest interval.
+   */
+  range: { low: number; high: number };
+  /** Modelele care au dat răspunsurile de pe card (ex. „gpt-5-mini”), pentru rândul „Cum am măsurat”. */
+  models: string[];
 };
+
+/**
+ * Intervalul Wilson (95%) pentru `hits` din `n`, în procente rotunjite. n = 0 → 0–100.
+ * Funcție pură, testată în tests/measurement-golden.test.ts.
+ */
+export function wilsonRange(hits: number, n: number): { low: number; high: number } {
+  if (!n) return { low: 0, high: 100 };
+  const z = 1.96, p = hits / n, z2 = z * z;
+  const mid = (p + z2 / (2 * n)) / (1 + z2 / n);
+  const half = (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / (1 + z2 / n);
+  return { low: Math.max(0, Math.round((mid - half) * 100)), high: Math.min(100, Math.round((mid + half) * 100)) };
+}
+
+/**
+ * Locul magazinului printre MAGAZINE: comparatoarele (discount.ro), producătorii (Bosch Professional) și site-urile care nu vând,
+ * numite înaintea lui, nu-l împing mai jos (KNOWLEDGE B69). `excluded` = notRivals() de pe pagină.
+ */
+export function storePosition(mentions: Mention[], me: Mention, excluded: ReadonlySet<string>) {
+  return 1 + mentions.filter((m) => m.position < me.position && m.domain !== me.domain && !excluded.has(m.domain)).length;
+}
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const pct = (a: number, b: number) => (b ? Math.round((a * 100) / b) : 0);
@@ -141,6 +169,7 @@ export function perEngine(rows: EngineRow[], failed: EngineFailure[], domain: st
     if (!prev || prev.runDate < f.runDate) lastFailure.set(f.provider, f);
   }
   const prod = new Map(products.map((p) => [p.provider, p]));
+  const notStores = new Set(excluded);
 
   const out: EngineView[] = [];
   for (const { id } of PROVIDERS) {
@@ -154,10 +183,11 @@ export function perEngine(rows: EngineRow[], failed: EngineFailure[], domain: st
     let hits = 0, posSum = 0;
     const byDay = new Map<string, [number, number]>();
     for (const r of rs) {
-      const me = ((r.run.mentions as Mention[]) ?? []).find((m) => m.domain === domain);
+      const ms = (r.run.mentions as Mention[]) ?? [];
+      const me = ms.find((m) => m.domain === domain);
       const d = byDay.get(r.run.runDate) ?? [0, 0];
       d[1]++;
-      if (me) { hits++; posSum += me.position; d[0]++; }
+      if (me) { hits++; posSum += storePosition(ms, me, notStores); d[0]++; }
       byDay.set(r.run.runDate, d);
     }
     const days = [...new Set(all.map((r) => r.run.runDate))].sort();
@@ -185,6 +215,8 @@ export function perEngine(rows: EngineRow[], failed: EngineFailure[], domain: st
       tone, named: prod.get(id)?.named ?? 0, wrongPrice: prod.get(id)?.wrongPrice ?? 0, failure,
       sister: sister ? { domain: sister[0], answers: sister[1] } : null,
       noSearch: rs.filter((r) => answeredWithoutSearch(r.run.model)).length,
+      range: wilsonRange(hits, rs.length),
+      models: [...new Set(rs.map((r) => (r.run.model ?? "").replace(NO_SEARCH_SUFFIX, "")).filter(Boolean))].sort(),
     });
   }
   return out.sort((a, b) => Number(!!b.answers) - Number(!!a.answers) || b.visibility - a.visibility || b.answers - a.answers);
@@ -229,4 +261,25 @@ export function progressSince(stats: DayStat[]) {
     scoreDelta: first && last && first.day !== last.day ? last.score - first.score : null,
     perProvider: perProvider.sort((a, b) => (b.to - b.from) - (a.to - a.from)),
   };
+}
+
+/**
+ * „Cum am măsurat”, pe scurt, pe fiecare AI: prin ce cale întrebăm și ce nu vede această cale față de aplicația pe care o
+ * folosește cumpărătorul (KNOWLEDGE B69). Doar fapte despre setările din `src/core/ai/`, fără presupuneri despre aplicație.
+ */
+const HOW: Record<string, string> = {
+  chatgpt: "prin API-ul OpenAI, cu căutare pe web obligatorie și locația România. Aplicația ChatGPT poate arăta în plus carduri de produs (din feed-urile magazinelor), pe care API-ul nu le întoarce",
+  claude: "prin API-ul Anthropic, cu căutare pe web; fără locație, pentru că API-ul nu acceptă România, deci întrebarea în română ține locul ei",
+  gemini: "prin API-ul Google (Gemini Flash), cu căutare Google",
+  perplexity: "prin API-ul Perplexity (Sonar), cu căutare pe web și locația România",
+  grok: "prin API-ul xAI, cu căutare pe web",
+  meta: "prin API-ul Meta, fără căutare pe web",
+  aioverview: "din pagina de rezultate Google (google.ro, în română)",
+  aimode: "din Google AI Mode (google.ro, în română)",
+  copilot: "din Bing Copilot",
+};
+export function howMeasured(e: Pick<EngineView, "provider" | "models" | "answers">) {
+  const how = HOW[e.provider] ?? "prin API";
+  const models = e.models.length ? ` (${e.models.join(", ")})` : "";
+  return `Întrebăm ${how}${models}. Fiecare din cele ${e.answers} întrebări e pusă o dată pe rulare, exact cum o scrie un cumpărător.`;
 }

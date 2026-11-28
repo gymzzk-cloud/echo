@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { providerLabel } from "@/core/ai/types";
 import type { EngineView } from "@/core/engine-view";
-import { engineVerdict } from "@/core/engine-view";
+import { engineVerdict, howMeasured } from "@/core/engine-view";
 import { dateShort } from "@/lib/format";
 import { Badge, Card, Delta, TextLink, type Tone } from "../ui";
 import { CardHelp } from "@/components/card-help";
@@ -40,9 +40,12 @@ function EngineCard({ e, links }: { e: EngineView; links: EvidenceLinks }) {
         <Delta value={e.delta} suffix=" pp" />
       </div>
       <p className="mt-1 text-xs text-muted">din răspunsuri te numesc</p>
+      <p className="mt-1 text-xs text-muted">
+        Cifra reală e, foarte probabil, între {e.range.low}% și {e.range.high}%: sunt doar {e.answers} răspunsuri, iar AI-ul răspunde puțin altfel la fiecare rulare.
+      </p>
       {e.noSearch > 0 && (
         <p className="mt-1 text-xs text-warn">
-          {e.noSearch === e.answers ? "Toate răspunsurile" : `${e.noSearch} din ${e.answers} răspunsuri`} sunt fără căutare pe Google, din memoria modelului: nu arată ce găsește acum un cumpărător.
+          {e.noSearch === e.answers ? "Toate răspunsurile" : `${e.noSearch} din ${e.answers} răspunsuri`} sunt fără căutare pe web, din memoria modelului: nu arată ce găsește acum un cumpărător.
         </p>
       )}
       {e.deltaBase && (
@@ -84,6 +87,7 @@ function EngineCard({ e, links }: { e: EngineView; links: EvidenceLinks }) {
         <span className="text-xs text-muted">Ultima întrebare: {e.lastDay ? dateShort(e.lastDay) : "–"}</span>
         {e.hits < e.answers && <TextLink href={links.answers(e.provider, "lipsesti")} className="text-xs">Unde lipsești ({e.answers - e.hits})</TextLink>}
       </div>
+      <p className="mt-2 text-xs text-muted">Cum am măsurat: {howMeasured(e)}</p>
       {e.failure && <p className="mt-2 text-xs text-warn">Ultima încercare nu a mers ({e.failure}); cifrele sunt din răspunsurile de dinainte.</p>}
     </Card>
   );

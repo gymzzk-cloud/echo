@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { Provider, Runner, RunInput, RunOutput } from "./types";
+import { NO_SEARCH_SUFFIX, type Provider, type Runner, type RunInput, type RunOutput } from "./types";
 import { costConfig } from "./budget";
 import { gemini } from "./gemini";
 import { envPrice, envValue, postJson } from "./http";
@@ -32,12 +32,18 @@ export const chatgpt: Runner = {
       model,
       input: input.query,
       tools: [{ type: "web_search", search_context_size: "low", user_location: { type: "approximate", country: input.country } }],
+      // Căutarea e obligatorie, ca în aplicația ChatGPT la o întrebare de cumpărare: altfel gpt-5-mini răspundea uneori din
+      // memorie sau doar cu o întrebare înapoi („Vrei varianta solo sau kit?”), fără niciun magazin (ShopExpert RO, 28.11.2026,
+      // 3 din 28 de răspunsuri; KNOWLEDGE B69). Costă cel mult o căutare în plus pe acele întrebări.
+      tool_choice: env("OPENAI_TOOL_CHOICE", "required"),
       reasoning: { effort: env("OPENAI_REASONING_EFFORT", "low") },
       // La modelele cu gândire, plafonul include și gândirea: îi lăsăm loc în plus.
       max_output_tokens: costConfig().maxOutputTokens + 1500,
     }, { authorization: `Bearer ${env("OPENAI_API_KEY")}` });
     let answer = "";
     const sources: { url: string; title?: string }[] = [];
+    // A căutat pe web? Fără niciun `web_search_call`, răspunsul vine din memoria modelului: îl marcăm, ca la Gemini (A57).
+    const searched = (data.output ?? []).some((item: { type?: string }) => item.type === "web_search_call");
     for (const item of data.output ?? []) {
       if (item.type !== "message") continue;
       for (const c of item.content ?? []) {
@@ -49,7 +55,7 @@ export const chatgpt: Runner = {
     }
     const u = data.usage ?? {};
     const cost = ((u.input_tokens ?? 0) * price("OPENAI_IN_PER_M", 0.25) + (u.output_tokens ?? 0) * price("OPENAI_OUT_PER_M", 2)) / 1e6 + 0.01;
-    return { answer, sources, model, mode: "live", costUsd: cost, latencyMs: Date.now() - t0, inputTokens: u.input_tokens ?? 0, outputTokens: u.output_tokens ?? 0 };
+    return { answer, sources, model: searched ? model : `${model}${NO_SEARCH_SUFFIX}`, mode: "live", costUsd: cost, latencyMs: Date.now() - t0, inputTokens: u.input_tokens ?? 0, outputTokens: u.output_tokens ?? 0 };
   },
 };
 
@@ -127,7 +133,9 @@ export const claude: Runner = {
     const [pin, pout] = CLAUDE_PRICES[tier];
     const cost = (u.input_tokens * price("ANTHROPIC_IN_PER_M", pin) + u.output_tokens * price("ANTHROPIC_OUT_PER_M", pout)) / 1e6
       + (u.server_tool_use?.web_search_requests ?? 0) * 0.01;
-    return { answer, sources, model: res.model, mode: "live", costUsd: cost, latencyMs: Date.now() - t0, inputTokens: u.input_tokens, outputTokens: u.output_tokens };
+    // Fără nicio căutare, răspunsul e din memoria modelului: îl marcăm, ca la ChatGPT și Gemini (KNOWLEDGE A57, B69).
+    const searchedClaude = (u.server_tool_use?.web_search_requests ?? 0) > 0 || results.length > 0;
+    return { answer, sources, model: searchedClaude ? res.model : `${res.model}${NO_SEARCH_SUFFIX}`, mode: "live", costUsd: cost, latencyMs: Date.now() - t0, inputTokens: u.input_tokens, outputTokens: u.output_tokens };
   },
 };
 
