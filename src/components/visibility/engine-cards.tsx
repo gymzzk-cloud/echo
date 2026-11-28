@@ -40,6 +40,11 @@ function EngineCard({ e, links }: { e: EngineView; links: EvidenceLinks }) {
         <Delta value={e.delta} suffix=" pp" />
       </div>
       <p className="mt-1 text-xs text-muted">din răspunsuri te numesc</p>
+      {e.noSearch > 0 && (
+        <p className="mt-1 text-xs text-warn">
+          {e.noSearch === e.answers ? "Toate" : `${e.noSearch} din ${e.answers}`} răspunsuri sunt fără căutare pe Google, din memoria modelului: nu arată ce găsește acum un cumpărător.
+        </p>
+      )}
       {e.deltaBase && (
         <p className="mt-1 text-xs text-muted">
           Variația, pe aceleași {e.deltaBase.prompts} întrebări: {e.deltaBase.fromVis}% pe {dateShort(e.deltaBase.from)} → {e.deltaBase.toVis}% pe {dateShort(e.deltaBase.to)}.
