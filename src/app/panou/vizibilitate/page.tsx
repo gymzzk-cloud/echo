@@ -5,6 +5,7 @@ import { notRivals } from "@/core/source-kind";
 import { storeAliases } from "@/core/store-context";
 import { PROVIDERS, providerLabel } from "@/core/ai/types";
 import { activeProviders } from "@/core/ai/engine";
+import { notAskedProviders } from "@/core/ai/coverage";
 import { compareSameQuestions, perEngine } from "@/core/engine-view";
 import { engineProducts, engineRuns, progressData } from "@/core/engine-view-read";
 import { Card, Chips, Empty, PageHeader, Table, TextLink, Td } from "@/components/ui";
@@ -104,8 +105,11 @@ async function DetailTab({ tab, project, days, ai, only, link }: Ctx & { tab: Ta
   const failed = ai ? base.failed.filter((r) => r.run.provider === ai) : base.failed;
   if (!base.rows.length && !base.failed.length) return <Empty title="Încă nu avem răspunsuri de la AI-uri">Prima rulare pornește automat după înregistrare. Pagina se actualizează singură când e gata.</Empty>;
   // Doar AI-urile pornite sau care au răspuns în perioadă: un AI fără cheie nu umple rândurile cu „–”.
-  const live = new Set(activeProviders().filter((p) => p.live).map((p) => p.id));
+  const active = activeProviders();
+  const live = new Set(active.filter((p) => p.live).map((p) => p.id));
   const seen = new Set([...base.rows, ...base.failed].map((r) => r.run.provider));
+  // AI-urile neîntrebate (fără cheie / oprite) apar ca „nu am putut verifica”, ca magazinul să vadă toate AI-urile.
+  const notAsked = ai ? [] : notAskedProviders(active, seen);
   const avail = PROVIDERS.filter((p) => live.has(p.id) || seen.has(p.id) || ai === p.id);
   const aiChips = <Chips items={[{ href: link({ ai: "" }), label: "Toate AI-urile", active: !ai }, ...avail.map((p) => ({ href: link({ ai: p.id }), label: p.label, active: ai === p.id }))]} />;
   const scope = ai ? `la ${providerLabel(ai)}` : "la toate AI-urile";
@@ -117,9 +121,9 @@ async function DetailTab({ tab, project, days, ai, only, link }: Ctx & { tab: Ta
     return (
       <div className="space-y-6">
         {aiChips}
-        <Card title={`Întrebările urmărite și răspunsurile ${scope} (${prompts.length})`} description="Ultimul răspuns de la fiecare AI, întreg. Numărul din insignă e locul tău în răspuns; „–” înseamnă că lipsești; „!” înseamnă că AI-ul nu a putut fi întrebat și nu se socotește.">
+        <Card title={`Întrebările urmărite și răspunsurile ${scope} (${prompts.length})`} description={`Ultimul răspuns de la fiecare AI, întreg. Numărul din insignă e locul tău în răspuns; „–” înseamnă că lipsești; „!” înseamnă că AI-ul nu a putut fi întrebat și nu se socotește${notAsked.length ? "; „?” înseamnă că AI-ul nu e întrebat încă (nu am putut verifica)" : ""}.`}>
           <Chips className="mb-4" items={[["", "Toate"], ["apari", "Unde apari"], ["lipsesti", "Unde lipsești"]].map(([id, label]) => ({ href: link({ doar: id }), label, active: (only ?? "") === id }))} />
-          {prompts.length ? <AnswersList prompts={prompts} shown={shown} open={!!ai} /> : <p className="text-sm text-muted">Nicio întrebare în această selecție.</p>}
+          {prompts.length ? <AnswersList prompts={prompts} shown={shown} notAsked={notAsked} open={!!ai} /> : <p className="text-sm text-muted">Nicio întrebare în această selecție.</p>}
         </Card>
       </div>
     );

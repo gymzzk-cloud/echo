@@ -4,6 +4,8 @@ import type { ProductExample } from "@/core/product-visibility";
 import type { ChannelReport } from "@/core/product-sheet/channels";
 import { storeAliases, productAnswerRuns, SHEET_WINDOW_DAYS } from "@/core/product-sheet/read";
 import { providerLabel } from "@/core/ai/types";
+import { activeProviders } from "@/core/ai/engine";
+import { notAskedProviders, notAskedReason } from "@/core/ai/coverage";
 import { Badge, Card, Notice, SubCard, TextLink } from "@/components/ui";
 import { dateTime } from "@/lib/format";
 
@@ -27,6 +29,8 @@ export async function AnswersCard(props: {
     pageRating: props.pageRating, view, examples: props.examples, providerLabel,
   });
   const total = why.length + reasons.length;
+  // AI-urile pe care nu le întrebăm (fără cheie / oprite): „nu am putut verifica”, nu „nu te numește”.
+  const notAsked = notAskedProviders(activeProviders(), runs.map((r) => r.provider));
 
   return (
     <>
@@ -45,6 +49,7 @@ export async function AnswersCard(props: {
               <p className="label">Comparatoare citate de AI</p>
               <div className="flex flex-wrap gap-2">{view.comparators.map((c) => <Badge key={c.domain} tone="warn">{c.domain}: {c.count}×</Badge>)}</div>
             </div>}
+            {notAsked.length > 0 && <p className="text-xs text-muted">Nu am putut verifica: {notAsked.map((x) => `${x.label} (${notAskedReason(x.reason)})`).join(", ")}. Nu le întrebăm încă, deci nu intră în cifre.</p>}
             <ul className="space-y-4">
               {view.runs.map((v) => (
                 <li key={v.run.id}>

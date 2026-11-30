@@ -1,4 +1,5 @@
 import { PROVIDERS, providerLabel } from "@/core/ai/types";
+import { notAskedReason, type NotAsked } from "@/core/ai/coverage";
 import type { perPrompt } from "@/core/insights";
 import { Badge, SubCard } from "../ui";
 
@@ -6,9 +7,11 @@ type Prompts = ReturnType<typeof perPrompt>;
 
 /**
  * Dovezile: fiecare întrebare urmărită cu ultimul răspuns al fiecărui AI, întreg.
- * Numărul din insignă e locul tău în răspuns; „–” = lipsești; „!” = AI-ul nu a putut fi întrebat (nu se socotește).
+ * Numărul din insignă e locul tău în răspuns; „–” = lipsești; „!” = AI-ul nu a putut fi întrebat (nu se socotește);
+ * „?” = AI-ul nu e întrebat deloc (fără cheie sau oprit): nu am putut verifica, nu intră în cifre.
  */
-export function AnswersList({ prompts, shown, open = false }: { prompts: Prompts; shown: typeof PROVIDERS; open?: boolean }) {
+export function AnswersList({ prompts, shown, notAsked = [], open = false }: { prompts: Prompts; shown: typeof PROVIDERS; notAsked?: NotAsked[]; open?: boolean }) {
+  const notAskedText = notAsked.map((x) => `${x.label} (${notAskedReason(x.reason)})`).join(", ");
   return (
     <div className="divide-y divide-border">
       {prompts.map((p) => {
@@ -24,6 +27,7 @@ export function AnswersList({ prompts, shown, open = false }: { prompts: Prompts
                   if (b?.failure) return <Badge key={x.id} tone="warn"><span title={`Nu am putut întreba: ${b.failure}`}>{x.short} !</span></Badge>;
                   return <Badge key={x.id} tone={!b ? "muted" : b.me ? "good" : "bad"}>{x.short} {b?.me ? `#${b.me}` : "–"}</Badge>;
                 })}
+                {notAsked.map((x) => <Badge key={x.id} tone="muted"><span title={`Nu am putut verifica: ${x.label} nu e întrebat (${notAskedReason(x.reason)})`}>{x.short} ?</span></Badge>)}
               </span>
               <span className="w-16 text-right text-xs text-muted">{asked ? `${hits}/${asked}` : "–"}</span>
             </summary>
@@ -46,6 +50,7 @@ export function AnswersList({ prompts, shown, open = false }: { prompts: Prompts
                 );
               })}
             </div>
+            {notAsked.length > 0 && <p className="mt-3 text-xs text-muted">Nu am putut verifica: {notAskedText}. Nu le întrebăm încă, deci nu știm ce ar răspunde și nu intră în cifre.</p>}
           </details>
         );
       })}
