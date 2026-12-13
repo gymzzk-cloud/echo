@@ -228,6 +228,8 @@
 
 56. **Agent Gate e ascuns pentru magazine, dar rămâne pe contul demo**, ca să nu-l uităm. *(ZoZo, 24.11.2026)*
 57. **Gemini fără căutare se socotește, cu etichetă.** *(28.11.2026, 21:50)* Când cheia Gemini nu are cotă de căutare, Echo întreabă un model fără căutare. ZoZo a ales: răspunsurile intră în procente, dar cardul Gemini spune clar câte sunt „fără căutare pe Google, din memoria modelului”. Folosim: `NO_SEARCH_SUFFIX` / `answeredWithoutSearch` (`src/core/ai/types.ts`), `noSearch` pe cardul AI.
+58. **Pagina Feed arată sus starea feed-ului la fiecare AI care ia produse dintr-un feed (ChatGPT; Gemini și Google prin Merchant Center).** *(ZoZo, 13.12.2026: „feedurile să apară în panou de la AI-uri, dacă se updatează sau nu, dacă sunt probleme cu ele sau ce se poate îmbunătăți, să se poată face îmbunătățirile rapid și corect”)*
+    Cum: din jurnalul descărcărilor (`feed_fetches`): ultima descărcare completă, bandă pe 14 zile, „nu se mai actualizează” după 48 de ore fără descărcare, dacă AI-ul are ultima versiune; scorul de calitate și cel mult 3 lucruri de făcut acum (produse respinse, reguli gata făcute, reparații de aprobat), fiecare cu butonul spre locul unde se rezolvă. Ce face platforma cu produsele după descărcare nu vedem și spunem asta. Cod: `src/core/ai-feed-status.ts`.
 
 ---
 

@@ -85,6 +85,7 @@ export function RulesCard({ projectId, rules, channel, example, summary }: { pro
   const ex = presetById(example);
   return (
     <Card title="Reguli: schimbări automate în feed" description={<CardHelp id="feed.rules" />}>
+      <div id="reguli" className="scroll-mt-6" />
       {rules.length > 0 && (
         <div className="mb-6">
           <Table head={["Regula ta", "Dacă", "Atunci", "Canal", ""]}>
