@@ -6,7 +6,8 @@ import { failureReason } from "./ai/errors";
 import { mergeOwnMentions } from "./own-mentions";
 import { storeDomains } from "./store-context";
 import type { Mention } from "@/db/schema";
-import type { DayStat, EngineFailure, EngineProducts, EngineRow } from "./engine-view";
+import type { DayStat, EngineFailure, EngineProducts } from "./engine-view";
+import type { GapRow } from "./ai-gaps";
 
 /**
  * Citirile pentru „Pe fiecare AI” și „Ce s-a schimbat”. Doar coloanele de care e nevoie (fără textul răspunsurilor),
@@ -17,18 +18,21 @@ const R = schema.runs;
 const PR = schema.promptRuns;
 const Q = schema.prompts;
 
-/** Rulările întrebărilor din lista curentă a magazinului, fără textul răspunsului (doar motivul, pentru cele eșuate). */
+/**
+ * Rulările întrebărilor din lista curentă a magazinului, fără textul răspunsului (doar motivul, pentru cele eșuate),
+ * cu sursele citate (pentru „unde pierzi”) și întrebarea. Se citește în worker, pentru `panel_snapshots`.
+ */
 export async function engineRuns(projectId: string, fromDay: string) {
   const [all, own] = await Promise.all([db.select({
-    promptId: Q.id, intent: Q.intent, provider: R.provider, model: R.model, runDate: R.runDate, mentions: R.mentions, failed: dsql<boolean>`${R.model} = ${ERROR_MODEL}`,
+    promptId: Q.id, intent: Q.intent, prompt: Q.text, productId: Q.productId, provider: R.provider, sources: R.sources, model: R.model, runDate: R.runDate, mentions: R.mentions, failed: dsql<boolean>`${R.model} = ${ERROR_MODEL}`,
     error: dsql<string | null>`case when ${R.model} = ${ERROR_MODEL} then left(${R.answer}, 500) end`,
   }).from(PR).innerJoin(R, eq(R.id, PR.runId)).innerJoin(Q, eq(Q.id, PR.promptId))
     .where(and(eq(Q.projectId, projectId), gte(R.runDate, fromDay), currentPrompt())), storeDomains(projectId)]);
-  const rows: EngineRow[] = [];
+  const rows: GapRow[] = [];
   const failed: EngineFailure[] = [];
   for (const r of all) {
     if (r.failed) failed.push({ provider: r.provider, runDate: r.runDate, reason: failureReason(r.error ?? "") });
-    else rows.push({ promptId: r.promptId, intent: r.intent, run: { provider: r.provider, runDate: r.runDate, mentions: mergeOwnMentions((r.mentions as Mention[]) ?? [], own.domain, own.aliases), model: r.model } });
+    else rows.push({ promptId: r.promptId, intent: r.intent, prompt: r.prompt, productId: r.productId, run: { provider: r.provider, runDate: r.runDate, mentions: mergeOwnMentions((r.mentions as Mention[]) ?? [], own.domain, own.aliases), model: r.model, sources: r.sources } });
   }
   return { rows, failed };
 }

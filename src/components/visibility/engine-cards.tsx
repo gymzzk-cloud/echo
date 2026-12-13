@@ -5,6 +5,7 @@ import { engineVerdict, howMeasured } from "@/core/engine-view";
 import { dateShort } from "@/lib/format";
 import { Badge, Card, Delta, TextLink, type Tone } from "../ui";
 import { CardHelp } from "@/components/card-help";
+import { ShareBars } from "@/components/client";
 
 /** Legăturile spre dovezi: fiecare cifră duce la răspunsurile sau produsele din care vine. */
 export type EvidenceLinks = { answers: (ai: string, only?: "lipsesti" | "apari") => string; products: (ai: string, f?: "pret") => string; tone: (ai: string) => string; rivals: (ai: string) => string };
@@ -39,25 +40,22 @@ function EngineCard({ e, links }: { e: EngineView; links: EvidenceLinks }) {
         <span className="num font-display text-3xl font-semibold">{e.visibility}%</span>
         <Delta value={e.delta} suffix=" pp" />
       </div>
-      <p className="mt-1 text-xs text-muted">din răspunsuri te numesc</p>
-      <p className="mt-1 text-xs text-muted">
-        Cifra reală e, foarte probabil, între {e.range.low}% și {e.range.high}%: sunt doar {e.answers} răspunsuri, iar AI-ul răspunde puțin altfel la fiecare rulare.
+      <p className="mt-1 text-sm">
+        Te numește în <TextLink href={links.answers(e.provider, "apari")}>{e.hits} din {e.answers}</TextLink> întrebări despre produsele tale.
       </p>
       {e.noSearch > 0 && (
         <p className="mt-1 text-xs text-warn">
           {e.noSearch === e.answers ? "Toate răspunsurile" : `${e.noSearch} din ${e.answers} răspunsuri`} sunt fără căutare pe web, din memoria modelului: nu arată ce găsește acum un cumpărător.
         </p>
       )}
-      {e.deltaBase && (
-        <p className="mt-1 text-xs text-muted">
-          Variația, pe aceleași {e.deltaBase.prompts} întrebări: {e.deltaBase.fromVis}% pe {dateShort(e.deltaBase.from)} → {e.deltaBase.toVis}% pe {dateShort(e.deltaBase.to)}.
-        </p>
-      )}
-      {e.deltaUnavailable && <p className="mt-1 text-xs text-muted">Fără variație: în zilele măsurate s-au pus alte întrebări, deci nu se pot compara.</p>}
       <dl className="mt-4">
-        <Row label="Apari în">
-          <TextLink href={links.answers(e.provider, "apari")}>{e.hits} din {e.answers} răspunsuri</TextLink>
+        <Row label="Cel mai vizibil magazin">
+          {e.leader ? <TextLink href={links.rivals(e.provider)}>{e.leader.name} · {e.leader.visibility}%</TextLink> : <span className="text-muted">niciunul</span>}
         </Row>
+        <Row label="Te întrece cel mai des">
+          {e.instead ? <TextLink href={links.rivals(e.provider)}>{e.instead.name} ({e.instead.times}×)</TextLink> : <span className="text-muted">nimeni</span>}
+        </Row>
+        <Row label="Locul tău, când apari">{e.avgPosition !== null ? `#${e.avgPosition.toLocaleString("ro-RO")} între magazine` : "–"}</Row>
         {e.sister && (
           <Row label="Marca ta, pe alt site">
             <span title="Același nume de magazin, alt domeniu. Nu intră în cifra ta până nu confirmi în Setări că e tot magazinul tău.">
@@ -66,13 +64,6 @@ function EngineCard({ e, links }: { e: EngineView; links: EvidenceLinks }) {
             <TextLink href="/panou/setari" className="block text-xs">E tot magazinul tău? Adaug-o</TextLink>
           </Row>
         )}
-        <Row label="Locul tău, în medie">{e.avgPosition !== null ? `#${e.avgPosition.toLocaleString("ro-RO")}` : "–"}</Row>
-        <Row label="În locul tău">
-          {e.instead ? <TextLink href={links.rivals(e.provider)}>{e.instead.name} ({e.instead.times}×)</TextLink> : <span className="text-muted">nimeni</span>}
-        </Row>
-        <Row label="Cel mai vizibil magazin">
-          {e.leader ? <span>{e.leader.name} · {e.leader.visibility}%</span> : <span className="text-muted">–</span>}
-        </Row>
         <Row label="Produse tale numite">
           {e.named ? <TextLink href={links.products(e.provider)}>{e.named}</TextLink> : <span className="text-muted">0</span>}
         </Row>
@@ -87,26 +78,55 @@ function EngineCard({ e, links }: { e: EngineView; links: EvidenceLinks }) {
         <span className="text-xs text-muted">Ultima întrebare: {e.lastDay ? dateShort(e.lastDay) : "–"}</span>
         {e.hits < e.answers && <TextLink href={links.answers(e.provider, "lipsesti")} className="text-xs">Unde lipsești ({e.answers - e.hits})</TextLink>}
       </div>
-      <p className="mt-2 text-xs text-muted">Cum am măsurat: {howMeasured(e)}</p>
       {e.failure && <p className="mt-2 text-xs text-warn">Ultima încercare nu a mers ({e.failure}); cifrele sunt din răspunsurile de dinainte.</p>}
+      <details className="mt-2 text-xs text-muted">
+        <summary className="cursor-pointer">Cum am măsurat</summary>
+        <p className="mt-2">{howMeasured(e)}</p>
+        <p className="mt-1">Cifra reală e, foarte probabil, între {e.range.low}% și {e.range.high}%: sunt doar {e.answers} răspunsuri, iar AI-ul răspunde puțin altfel la fiecare rulare.</p>
+        {e.deltaBase && <p className="mt-1">Variația, pe aceleași {e.deltaBase.prompts} întrebări: {e.deltaBase.fromVis}% pe {dateShort(e.deltaBase.from)} → {e.deltaBase.toVis}% pe {dateShort(e.deltaBase.to)}.</p>}
+        {e.deltaUnavailable && <p className="mt-1">Fără variație: în zilele măsurate s-au pus alte întrebări, deci nu se pot compara.</p>}
+      </details>
     </Card>
   );
 }
 
-/** Verdictul și câte un card pe fiecare AI, unul lângă altul. */
+/** Datele graficului de sus: pe fiecare AI, tu față de cel mai vizibil alt magazin (numele lui stă în eticheta AI-ului). */
+export function overviewBars(list: EngineView[]) {
+  return list.filter((e) => e.answers > 0).map((e) => ({ label: providerLabel(e.provider), tu: e.visibility, lider: e.leader?.visibility ?? 0, liderName: e.leader?.name ?? "–" }));
+}
+
+/** Titlul graficului spune concluzia (DESIGN §9): unde stai cel mai bine și unde te întrece cineva cel mai mult. */
+export function overviewTitle(list: EngineView[]) {
+  const asked = list.filter((e) => e.answers > 0);
+  if (!asked.length) return "Pe fiecare AI";
+  const behind = asked.filter((e) => e.leader && e.leader.visibility > e.visibility).sort((a, b) => (b.leader!.visibility - b.visibility) - (a.leader!.visibility - a.visibility))[0];
+  const best = [...asked].sort((a, b) => b.visibility - a.visibility)[0];
+  if (behind) return `Cea mai mare diferență: la ${providerLabel(behind.provider)}, ${behind.leader!.name} apare în ${behind.leader!.visibility}% din răspunsuri, tu în ${behind.visibility}%`;
+  return `Ești cel mai vizibil magazin la toate AI-urile întrebate; cel mai des la ${providerLabel(best.provider)} (${best.visibility}%)`;
+}
+
+/** Verdictul, graficul „tu față de cel mai vizibil magazin” și câte un card pe fiecare AI, unul lângă altul. */
 export function EngineCards({ list, links, off }: { list: EngineView[]; links: EvidenceLinks; off: string[] }) {
   const v = engineVerdict(list, providerLabel);
+  const bars = overviewBars(list);
   return (
     <div className="space-y-6">
-      <Card>
-        <div className="label">Pe scurt</div>
-        <p className="font-display mt-1 text-2xl font-semibold">{v.headline}</p>
+      <Card title="Pe scurt" description={<CardHelp id="vis.overview" />}>
+        <p className="font-display text-2xl font-semibold">{v.headline}</p>
         <p className="mt-2 text-sm text-muted">
           {v.best && <>Cel mai bine stai la {v.best.name} ({v.best.visibility}% din răspunsuri). </>}
           {v.missing.length > 0 && <>Lipsești la: {v.missing.join(", ")}. </>}
-          Fiecare cifră de mai jos are linkul ei: deschide-l ca să vezi răspunsurile exacte ale AI-ului.
         </p>
-        {off.length > 0 && <p className="mt-2 text-xs text-muted">Nu le întrebăm încă (fără cheie): {off.join(", ")}. Le pornești din <TextLink href="/panou/setari" className="text-xs">Setări</TextLink>.</p>}
+        {bars.length > 0 && (
+          <div className="mt-6">
+            <h3 className="text-sm font-semibold">{overviewTitle(list)}</h3>
+            <ShareBars data={bars.map((b) => ({ label: b.label, tu: b.tu, lider: b.lider }))} series={[{ key: "tu", label: "Tu", color: "var(--primary)" }, { key: "lider", label: "Cel mai vizibil alt magazin", color: "var(--chart-3)" }]} />
+            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+              {bars.map((b) => <li key={b.label}>{b.label}: {b.liderName}</li>)}
+            </ul>
+          </div>
+        )}
+        {off.length > 0 && <p className="mt-4 text-xs text-muted">Nu le întrebăm încă (fără cheie): {off.join(", ")}. Le pornești din <TextLink href="/panou/setari" className="text-xs">Setări</TextLink>.</p>}
       </Card>
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         {list.map((e) => <EngineCard key={e.provider} e={e} links={links} />)}

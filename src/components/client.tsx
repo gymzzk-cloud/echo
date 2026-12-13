@@ -3,7 +3,7 @@ import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFormStatus } from "react-dom";
 import { Input, btn, cx } from "./ui";
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid } from "recharts";
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid } from "recharts";
 
 export function CopyButton({ text }: { text: string }) {
   const [ok, setOk] = useState(false);
@@ -45,6 +45,28 @@ export function TrendChart({ data, series, height = 260, unit = "%" }: { data: R
           <Legend wrapperStyle={{ fontSize: 12 }} />
           {series.map((s, i) => <Line key={s.key} type="monotone" dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={i === 0 ? 2.5 : 1.5} dot={false} connectNulls isAnimationActive={false} />)}
         </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/**
+ * Bare orizontale pe categorii (ex. fiecare AI): tu și ceilalți, unul sub altul, în procente de la 0 la 100 (DESIGN §9).
+ * Prima serie e „tu” (culoarea de marcă), restul nuanțe de gri. Cel mult 5 serii.
+ */
+export function ShareBars({ data, series, unit = "%" }: { data: Record<string, string | number | null>[]; series: Series[]; unit?: string }) {
+  const height = Math.max(160, data.length * (series.length * 14 + 24) + 56);
+  return (
+    <div style={{ width: "100%", height }}>
+      <ResponsiveContainer>
+        <BarChart data={data} layout="vertical" margin={{ top: 4, right: 24, left: 8, bottom: 0 }} barCategoryGap={10} barGap={2}>
+          <CartesianGrid stroke="var(--border)" horizontal={false} />
+          <XAxis type="number" domain={[0, 100]} tick={{ fill: "var(--text-muted)", fontSize: 11 }} tickLine={false} axisLine={false} unit={unit} />
+          <YAxis type="category" dataKey="label" width={112} tick={{ fill: "var(--text)", fontSize: 12 }} tickLine={false} axisLine={false} />
+          <Tooltip cursor={{ fill: "var(--surface)" }} formatter={(v) => `${v}${unit}`} contentStyle={{ background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12, color: "var(--text)" }} />
+          <Legend wrapperStyle={{ fontSize: 12 }} itemSorter={(item) => series.findIndex((s) => s.key === item.dataKey)} />
+          {series.map((s) => <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} barSize={12} radius={[0, 4, 4, 0]} isAnimationActive={false} label={{ position: "right", fontSize: 11, fill: "var(--text-muted)", formatter: (v: unknown) => `${v}${unit}` }} />)}
+        </BarChart>
       </ResponsiveContainer>
     </div>
   );
