@@ -4,7 +4,10 @@ import type { Mention } from "@/db/schema";
 import { daysAgo, today } from "@/lib/util";
 import { enqueue } from "./jobs";
 import { loadBase, productCounts, overview, trend, leaderboard, whoRecommends, shareOfRecommendations, sourceInsights, type Rows } from "./insights";
-import { recommendedNow } from "./engine-view";
+import { compareSameQuestions, perEngine, recommendedNow } from "./engine-view";
+import { engineProducts, engineRuns } from "./engine-view-read";
+import { competitionView, fixList, missedAnswers } from "./ai-gaps";
+import { sisterSites } from "./rivals";
 import { reputation } from "./reputation";
 import type { AuditResult } from "./audit";
 import { notRivals, isBrandSite } from "./source-kind";
@@ -76,7 +79,37 @@ async function computeReputation(project: Project) {
   return reputation(rows, project.domain, project.name, (audit?.result as AuditResult | undefined)?.facts ?? null);
 }
 
-const COMPUTE = { home: computeHome, products: computeProducts, sources: computeSources, reputation: computeReputation };
+/**
+ * „Cum te văd AI-urile” (fila pe fiecare AI și fila Concurenți): din ultimul răspuns al fiecărui AI la fiecare întrebare
+ * de produs din lista curentă, cu sursele citate. Aceleași răspunsuri pentru carduri, „ce poți face” și concurenți (B61).
+ */
+async function computeEngines(project: Project) {
+  const [runs, products, own, brands] = await Promise.all([engineRuns(project.id, daysAgo(30)), engineProducts(project.id), storeAliases(project.id), catalogBrands(project.id)]);
+  const ownDomains = [project.domain, ...own];
+  // Producătorii (Bosch Professional), aceeași marcă pe alt domeniu și site-urile care nu vând nu sunt „în locul tău”.
+  const excluded = notRivals(runs.rows.flatMap((r) => ((r.run.mentions as Mention[]) ?? []).map((m) => m.domain)), { ownDomains, brands });
+  const list = perEngine(runs.rows, runs.failed, project.domain, products, excluded);
+  const { misses, unverifiable } = missedAnswers(runs.rows, { domain: project.domain, ownDomains: own, excluded });
+  const fixes = fixList(misses);
+  const comp = competitionView(runs.rows, project.domain, excluded);
+  return {
+    list,
+    same: {
+      all: compareSameQuestions(runs.rows, project.domain, "first"),
+      perProvider: list.filter((e) => e.answers).map((e) => ({ provider: e.provider, change: compareSameQuestions(runs.rows.filter((r) => r.run.provider === e.provider), project.domain, "first") })),
+    },
+    misses: misses.length,
+    unverifiable,
+    fixes: fixes.slice(0, 30).map((f) => ({ ...f, questions: f.questions.slice(0, 8), questionTotal: f.questions.length })),
+    fixTotal: fixes.length,
+    rivals: { ...comp.report, rivals: comp.report.rivals.filter((r) => r.beats > 0).slice(0, 15), rivalTotal: comp.report.rivals.filter((r) => r.beats > 0).length },
+    chart: comp.chart,
+    wins: comp.wins,
+    sisters: sisterSites(runs.rows, ownDomains),
+  };
+}
+
+const COMPUTE = { engines: computeEngines, home: computeHome, products: computeProducts, sources: computeSources, reputation: computeReputation };
 export type SnapshotKey = keyof typeof COMPUTE;
 export type Snapshot<K extends SnapshotKey> = Awaited<ReturnType<(typeof COMPUTE)[K]>>;
 export const SNAPSHOT_KEYS = Object.keys(COMPUTE) as SnapshotKey[];
@@ -85,7 +118,7 @@ export const SNAPSHOT_KEYS = Object.keys(COMPUTE) as SnapshotKey[];
 const MAX_AGE_MS = 24 * 3600e3;
 
 /** Se schimbă când se schimbă felul în care calculăm: cifrele salvate înainte se refac după publicare. */
-const SNAPSHOT_VERSION = "v2-current-list";
+const SNAPSHOT_VERSION = "v3-engines";
 
 /**
  * Din ce date s-ar calcula acum: o singură interogare mică (numărători și ultima dată), fără să citească răspunsurile.
@@ -103,7 +136,7 @@ export async function snapshotStamp(project: Project) {
     (select coalesce(max(id::text), '') from audits where project_id = ${project.id} and status = 'done'
        and created_at = (select max(created_at) from audits where project_id = ${project.id} and status = 'done')) as audit`);
   const x = (r as unknown as { runs: string; prompts: string; comps: string; dismissed: string; products: string; audit: string }[])[0];
-  return [SNAPSHOT_VERSION, today(), x.runs, x.prompts, x.comps, x.dismissed, x.products, x.audit, project.domain, project.name].join("|");
+  return [SNAPSHOT_VERSION, today(), x.runs, x.prompts, x.comps, x.dismissed, x.products, x.audit, project.domain, project.name, (project.ownDomains ?? []).join(",")].join("|");
 }
 
 async function save(projectId: string, key: SnapshotKey, stamp: string, data: unknown) {
