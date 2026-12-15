@@ -1,3 +1,4 @@
+import { openAiPrice, withOpenAiModel } from "./openai-model";
 import Anthropic from "@anthropic-ai/sdk";
 import { db, schema } from "@/db";
 import { envPrice, envValue, postJson } from "./http";
@@ -5,7 +6,7 @@ import { envPrice, envValue, postJson } from "./http";
 /**
  * Adaptoarele pentru texte scrise de AI (titluri, descrieri), fără căutare pe web.
  * Aceeași interfață pentru fiecare AI: un AI nou = un adaptor nou aici.
- * Model ieftin implicit (CLAUDE.md, „Costuri AI”): Claude Haiku 5.5 sau ChatGPT gpt-5-mini, gândire „low”, răspuns plafonat.
+ * Model ieftin implicit (CLAUDE.md, „Costuri AI”): Claude Haiku 5.5 sau modelul OpenAI din openai-model.ts, gândire „low”, răspuns plafonat.
  * Costul și tokenii fiecărui apel se salvează în `ai_tasks` și intră în bugetul lunar al magazinului.
  */
 
@@ -45,19 +46,19 @@ const openaiWriter: Writer = {
   id: "chatgpt",
   isLive: () => !!envValue("OPENAI_API_KEY"),
   async write(input) {
-    const model = envValue("FIX_OPENAI_MODEL", "gpt-5-mini");
-    const data = await postJson("https://api.openai.com/v1/responses", {
+    const { out: data, model } = await withOpenAiModel("FIX_OPENAI_MODEL", (model) => postJson("https://api.openai.com/v1/responses", {
       model,
       instructions: input.system,
       input: input.user,
       reasoning: { effort: "low" },
       max_output_tokens: input.maxTokens,
       text: { format: { type: "json_schema", name: "fixes", schema: input.schema, strict: true } },
-    }, { authorization: `Bearer ${envValue("OPENAI_API_KEY")}` });
+    }, { authorization: `Bearer ${envValue("OPENAI_API_KEY")}` }));
     let text = "";
     for (const item of data.output ?? []) if (item.type === "message") for (const c of item.content ?? []) if (c.type === "output_text") text += c.text;
     const u = data.usage ?? {};
-    const cost = ((u.input_tokens ?? 0) * envPrice("OPENAI_IN_PER_M", 0.25) + (u.output_tokens ?? 0) * envPrice("OPENAI_OUT_PER_M", 2)) / 1e6;
+    const [inPerM, outPerM] = openAiPrice(model);
+    const cost = ((u.input_tokens ?? 0) * inPerM + (u.output_tokens ?? 0) * outPerM) / 1e6;
     return { json: JSON.parse(text), model, inputTokens: u.input_tokens ?? 0, outputTokens: u.output_tokens ?? 0, costUsd: cost };
   },
 };

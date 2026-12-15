@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { providerLabel } from "@/core/ai/types";
 import type { EngineView } from "@/core/engine-view";
-import { engineVerdict, howMeasured } from "@/core/engine-view";
+import { engineVerdict, howMeasured, measuredCaveat } from "@/core/engine-view";
 import { dateShort } from "@/lib/format";
 import { Badge, Card, Delta, TextLink, type Tone } from "../ui";
 import { CardHelp } from "@/components/card-help";
@@ -43,6 +43,7 @@ function EngineCard({ e, links }: { e: EngineView; links: EvidenceLinks }) {
       <p className="mt-1 text-sm">
         Te numește în <TextLink href={links.answers(e.provider, "apari")}>{e.hits} din {e.answers}</TextLink> întrebări despre produsele tale.
       </p>
+      {measuredCaveat(e) && <p className="mt-1 text-xs text-muted">{measuredCaveat(e)}</p>}
       {e.noSearch > 0 && (
         <p className="mt-1 text-xs text-warn">
           {e.noSearch === e.answers ? "Toate răspunsurile" : `${e.noSearch} din ${e.answers} răspunsuri`} sunt fără căutare pe web, din memoria modelului: nu arată ce găsește acum un cumpărător.
