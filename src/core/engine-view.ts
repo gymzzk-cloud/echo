@@ -268,7 +268,7 @@ export function progressSince(stats: DayStat[]) {
  * folosește cumpărătorul (KNOWLEDGE B69). Doar fapte despre setările din `src/core/ai/`, fără presupuneri despre aplicație.
  */
 const HOW: Record<string, string> = {
-  chatgpt: "prin API-ul OpenAI, cu căutare pe web obligatorie și locația România. Aplicația ChatGPT poate arăta în plus carduri de produs (din feed-urile magazinelor), pe care API-ul nu le întoarce",
+  chatgpt: "prin API-ul OpenAI, cu căutare pe web obligatorie și locația România. Aplicația ChatGPT poate arăta în plus carduri de produs (din feed-urile magazinelor), pe care API-ul nu le întoarce, iar modelul din aplicație poate fi altul",
   claude: "prin API-ul Anthropic, cu căutare pe web; fără locație, pentru că API-ul nu acceptă România, deci întrebarea în română ține locul ei",
   gemini: "prin API-ul Google (Gemini Flash), cu căutare Google",
   perplexity: "prin API-ul Perplexity (Sonar), cu căutare pe web și locația România",
@@ -278,6 +278,15 @@ const HOW: Record<string, string> = {
   aimode: "din Google AI Mode (google.ro, în română)",
   copilot: "din Bing Copilot",
 };
+/**
+ * Ce NU e cifra de pe card, spus vizibil acolo unde clientul o compară cu altceva (ZoZo, 15.12.2026, B71: „ne arată foarte puțin …
+ * deși avem trafic mai mult din ChatGPT decât din Google”). Doar pentru AI-urile unde aplicația diferă știut de API.
+ */
+export function measuredCaveat(e: Pick<EngineView, "provider" | "answers">): string | null {
+  if (e.provider !== "chatgpt") return null;
+  return `Cifra vine din ${e.answers} întrebări de preț despre produsele tale, puse prin API. Nu e traficul tău din ChatGPT: acela vine din toate conversațiile oamenilor și din cardurile de produs ale aplicației, pe care API-ul nu le vede.`;
+}
+
 export function howMeasured(e: Pick<EngineView, "provider" | "models" | "answers">) {
   const how = HOW[e.provider] ?? "prin API";
   const models = e.models.length ? ` (${e.models.join(", ")})` : "";

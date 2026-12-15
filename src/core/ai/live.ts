@@ -4,6 +4,7 @@ import { costConfig } from "./budget";
 import { gemini } from "./gemini";
 import { envPrice, envValue, postJson } from "./http";
 import { grok } from "./grok";
+import { openAiPrice, withOpenAiModel } from "./openai-model";
 import { meta } from "./meta";
 import { aimode, aioverview, copilot } from "./serpapi";
 
@@ -27,19 +28,19 @@ export const chatgpt: Runner = {
   isLive: () => !!env("OPENAI_API_KEY"),
   async run(input: RunInput): Promise<RunOutput> {
     const t0 = Date.now();
-    const model = env("OPENAI_MODEL", "gpt-5-mini");
-    const data = await postJson("https://api.openai.com/v1/responses", {
+    // Modelul vine din OPENAI_MODEL sau din lista din openai-model.ts; unul retras de OpenAI trece singur la următorul (B71).
+    const { out: data, model } = await withOpenAiModel("OPENAI_MODEL", (model) => postJson("https://api.openai.com/v1/responses", {
       model,
       input: input.query,
       tools: [{ type: "web_search", search_context_size: "low", user_location: { type: "approximate", country: input.country } }],
-      // Căutarea e obligatorie, ca în aplicația ChatGPT la o întrebare de cumpărare: altfel gpt-5-mini răspundea uneori din
+      // Căutarea e obligatorie, ca în aplicația ChatGPT la o întrebare de cumpărare: altfel modelul mic răspundea uneori din
       // memorie sau doar cu o întrebare înapoi („Vrei varianta solo sau kit?”), fără niciun magazin (ShopExpert RO, 28.11.2026,
       // 3 din 28 de răspunsuri; KNOWLEDGE B69). Costă cel mult o căutare în plus pe acele întrebări.
       tool_choice: env("OPENAI_TOOL_CHOICE", "required"),
       reasoning: { effort: env("OPENAI_REASONING_EFFORT", "low") },
       // La modelele cu gândire, plafonul include și gândirea: îi lăsăm loc în plus.
       max_output_tokens: costConfig().maxOutputTokens + 1500,
-    }, { authorization: `Bearer ${env("OPENAI_API_KEY")}` });
+    }, { authorization: `Bearer ${env("OPENAI_API_KEY")}` }));
     let answer = "";
     const sources: { url: string; title?: string }[] = [];
     // A căutat pe web? Fără niciun `web_search_call`, răspunsul vine din memoria modelului: îl marcăm, ca la Gemini (A57).
@@ -54,7 +55,8 @@ export const chatgpt: Runner = {
       }
     }
     const u = data.usage ?? {};
-    const cost = ((u.input_tokens ?? 0) * price("OPENAI_IN_PER_M", 0.25) + (u.output_tokens ?? 0) * price("OPENAI_OUT_PER_M", 2)) / 1e6 + 0.01;
+    const [inPerM, outPerM] = openAiPrice(model);
+    const cost = ((u.input_tokens ?? 0) * inPerM + (u.output_tokens ?? 0) * outPerM) / 1e6 + 0.01;
     return { answer, sources, model: searched ? model : `${model}${NO_SEARCH_SUFFIX}`, mode: "live", costUsd: cost, latencyMs: Date.now() - t0, inputTokens: u.input_tokens ?? 0, outputTokens: u.output_tokens ?? 0 };
   },
 };
