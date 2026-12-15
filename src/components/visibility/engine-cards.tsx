@@ -27,9 +27,19 @@ function EngineCard({ e, links }: { e: EngineView; links: EvidenceLinks }) {
   const label = providerLabel(e.provider);
   if (!e.answers) {
     return (
-      <Card title={label} action={<Badge tone="warn">Nu am putut întreba</Badge>} description={<CardHelp id="vis.engine" />}>
-        <p className="text-sm">Motivul: {e.failure ?? "nu a răspuns în perioada aleasă"}.</p>
-        <p className="mt-2 text-xs text-muted">Nu intră în cifre și nu înseamnă că lipsești. Încercăm din nou la următoarea rulare.</p>
+      <Card title={label} action={<Badge tone="bad">Nu am putut întreba</Badge>} description={<CardHelp id="vis.engine" />}>
+        {e.stale ? (
+          <>
+            <p className="text-sm font-medium">Ultima rulare ({dateShort(e.stale.day)}) a eșuat la {e.stale.failed} din {e.stale.asked} întrebări.</p>
+            <p className="mt-1 text-sm">Motivul: {e.stale.reason}.</p>
+            <p className="mt-2 text-xs text-muted">Nu arătăm rezultatele de dinainte, ca să nu pară actuale. Cifrele apar din nou după prima rulare reușită.</p>
+          </>
+        ) : (
+          <>
+            <p className="text-sm">Motivul: {e.failure ?? "nu a răspuns în perioada aleasă"}.</p>
+            <p className="mt-2 text-xs text-muted">Nu intră în cifre și nu înseamnă că lipsești. Încercăm din nou la următoarea rulare.</p>
+          </>
+        )}
       </Card>
     );
   }
@@ -110,9 +120,15 @@ export function overviewTitle(list: EngineView[]) {
 export function EngineCards({ list, links, off }: { list: EngineView[]; links: EvidenceLinks; off: string[] }) {
   const v = engineVerdict(list, providerLabel);
   const bars = overviewBars(list);
+  const stale = list.filter((e) => e.stale);
   return (
     <div className="space-y-6">
       <Card title="Pe scurt" description={<CardHelp id="vis.overview" />}>
+        {stale.length > 0 && (
+          <p className="mb-4 rounded-lg bg-bad-bg p-3 text-sm text-bad">
+            Întâi de rezolvat: {stale.map((e) => `${providerLabel(e.provider)} nu a putut fi întrebat la ultima rulare (${dateShort(e.stale!.day)}, ${e.stale!.reason})`).join("; ")}. Cifrele lui nu intră mai jos până la o rulare reușită.
+          </p>
+        )}
         <p className="font-display text-2xl font-semibold">{v.headline}</p>
         <p className="mt-2 text-sm text-muted">
           {v.best && <>Cel mai bine stai la {v.best.name} ({v.best.visibility}% din răspunsuri). </>}

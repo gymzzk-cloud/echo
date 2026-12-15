@@ -50,6 +50,8 @@ export type EngineView = {
   wrongPrice: number;
   /** Ultima încercare a eșuat: motivul (nu înseamnă „nu te recomandă”). */
   failure: string | null;
+  /** Ultima rulare a eșuat la majoritatea întrebărilor: cifrele vechi nu se arată (B72). */
+  stale: StaleRun | null;
   /**
    * Alt site cu aceeași marcă (shopexpert.ro pentru shopexpert.com) și în câte răspunsuri apare el, dar nu tu:
    * marca e recomandată, însă cumpărătorul e trimis pe celălalt site (KNOWLEDGE B66). null dacă nu apare.
@@ -155,8 +157,34 @@ export function compareSameQuestions(rows: EngineRow[], domain: string, mode: "l
   return null;
 }
 
+/** Ultima rulare a unui AI a eșuat (la cel puțin jumătate din întrebări): ziua, câte au eșuat din câte și motivul. */
+export type StaleRun = { provider: string; day: string; failed: number; asked: number; reason: string };
+
+/**
+ * AI-urile a căror ultimă rulare a eșuat (ZoZo, 15.12.2026, B72: „dacă a oprit și nu a mers, nu trebuia să afișeze rezultatele
+ * acelea, ci să spună problema mai întâi”). Rezultatele lor mai vechi nu se mai arată ca actuale nicăieri (carduri, grafic,
+ * „ce poți face”, concurenți, Acasă) până la o rulare reușită. Un eșec la câteva întrebări din multe nu blochează AI-ul.
+ */
+export function staleProviders(rows: { promptId: string; run: { provider: string; runDate: string } }[], failed: EngineFailure[]): Map<string, StaleRun> {
+  const lastOk = new Map<string, string>();
+  for (const r of rows) if ((lastOk.get(r.run.provider) ?? "") < r.run.runDate) lastOk.set(r.run.provider, r.run.runDate);
+  const lastFail = new Map<string, EngineFailure>();
+  for (const f of failed) if ((lastFail.get(f.provider)?.runDate ?? "") < f.runDate) lastFail.set(f.provider, f);
+  const out = new Map<string, StaleRun>();
+  for (const [provider, f] of lastFail) {
+    if (f.runDate < (lastOk.get(provider) ?? "")) continue;
+    const bad = failed.filter((x) => x.provider === provider && x.runDate === f.runDate).length;
+    const ok = rows.filter((r) => r.run.provider === provider && r.run.runDate === f.runDate).length;
+    if (bad >= ok) out.set(provider, { provider, day: f.runDate, failed: bad, asked: bad + ok, reason: f.reason });
+  }
+  return out;
+}
+
 /** Cifrele pe fiecare AI. Ordinea: AI-urile care au răspuns, cele mai vizibile întâi; apoi cele care n-au putut fi întrebate. */
-export function perEngine(rows: EngineRow[], failed: EngineFailure[], domain: string, products: EngineProducts[] = [], excluded: string[] = []): EngineView[] {
+export function perEngine(allRows: EngineRow[], failed: EngineFailure[], domain: string, products: EngineProducts[] = [], excluded: string[] = []): EngineView[] {
+  // Un AI a cărui ultimă rulare a eșuat nu-și mai arată cifrele vechi ca actuale (B72): cardul lui spune întâi problema.
+  const staleMap = staleProviders(allRows, failed);
+  const rows = allRows.filter((r) => !staleMap.has(r.run.provider));
   const byProvider = new Map<string, EngineRow[]>();
   for (const r of rows) {
     const list = byProvider.get(r.run.provider) ?? [];
@@ -212,14 +240,15 @@ export function perEngine(rows: EngineRow[], failed: EngineFailure[], domain: st
       delta: deltaBase?.delta ?? null, deltaBase, deltaUnavailable: days.length > 1 && !deltaBase, lastDay,
       leader: lead && lead.appearances > 0 ? { domain: lead.domain, name: lead.name, visibility: pct(lead.appearances, rs.length) } : null,
       instead: beat ? { name: beat.name, times: beat.beats } : null,
-      tone, named: prod.get(id)?.named ?? 0, wrongPrice: prod.get(id)?.wrongPrice ?? 0, failure,
+      tone, named: prod.get(id)?.named ?? 0, wrongPrice: prod.get(id)?.wrongPrice ?? 0, failure, stale: staleMap.get(id) ?? null,
       sister: sister ? { domain: sister[0], answers: sister[1] } : null,
       noSearch: rs.filter((r) => answeredWithoutSearch(r.run.model)).length,
       range: wilsonRange(hits, rs.length),
       models: [...new Set(rs.map((r) => (r.run.model ?? "").replace(NO_SEARCH_SUFFIX, "")).filter(Boolean))].sort(),
     });
   }
-  return out.sort((a, b) => Number(!!b.answers) - Number(!!a.answers) || b.visibility - a.visibility || b.answers - a.answers);
+  // Întâi AI-urile cu o problemă de rezolvat (ultima rulare eșuată), apoi cele care au răspuns, cele mai vizibile întâi.
+  return out.sort((a, b) => Number(!!b.stale) - Number(!!a.stale) || Number(!!b.answers) - Number(!!a.answers) || b.visibility - a.visibility || b.answers - a.answers);
 }
 
 /** Verdictul de sus, într-o propoziție: câte AI-uri te recomandă, unde stai cel mai bine și unde lipsești. */

@@ -4,7 +4,7 @@ import type { Mention } from "@/db/schema";
 import { daysAgo, today } from "@/lib/util";
 import { enqueue } from "./jobs";
 import { loadBase, productCounts, overview, trend, leaderboard, whoRecommends, shareOfRecommendations, sourceInsights, type Rows } from "./insights";
-import { compareSameQuestions, perEngine, recommendedNow } from "./engine-view";
+import { compareSameQuestions, perEngine, recommendedNow, staleProviders } from "./engine-view";
 import { engineProducts, engineRuns } from "./engine-view-read";
 import { competitionView, fixList, missedAnswers } from "./ai-gaps";
 import { sisterSites } from "./rivals";
@@ -27,7 +27,10 @@ type Project = typeof schema.projects.$inferSelect;
 
 /** Acasă: tot ce afișează pagina din rulări, fără rulările însele. */
 async function computeHome(project: Project) {
-  const o = await overview(project);
+  const ov = await overview(project);
+  // Un AI a cărui ultimă rulare a eșuat nu intră cu răspunsurile vechi în cifra de pe Acasă (B72); apare la „nu a putut fi întrebat”.
+  const stale = staleProviders(ov.rows, ov.failures);
+  const o = { ...ov, rows: ov.rows.filter((r) => !stale.has(r.run.provider)) };
   const [prods, own, brands] = await Promise.all([
     db.select({ title: schema.products.title, price: schema.products.price }).from(schema.products).where(eq(schema.products.projectId, project.id)).limit(5000),
     storeAliases(project.id), catalogBrands(project.id),
@@ -41,11 +44,11 @@ async function computeHome(project: Project) {
     latest: o.latest ? { day: o.latest.day, score: o.latest.score, visibility: o.latest.visibility, shareOfVoice: o.latest.shareOfVoice } : null,
     weekAgo: o.weekAgo ? { day: o.weekAgo.day, score: o.weekAgo.score } : null,
     perProvider: o.perProvider,
-    unchecked: o.unchecked,
+    unchecked: [...o.unchecked, ...[...stale.values()].filter((x) => !o.unchecked.some((u) => u.provider === x.provider)).map((x) => ({ provider: x.provider, reason: x.reason }))],
     audit: o.audit ? { score: o.audit.score, focusScore: (o.audit.result as { focus?: { score: number } } | null)?.focus?.score ?? null } : null,
     rowCount: o.rows.length,
     comps: comps.map((c) => ({ domain: c.domain, name: c.name })),
-    chart: trend(o.rows, project.domain, comps.map((c) => c.domain)),
+    chart: trend(ov.rows, project.domain, comps.map((c) => c.domain)),
     who: whoRecommends(o.rows, project.domain, o.audit, prods, exclude),
     now: recommendedNow(o.rows, project.domain),
     share: shareOfRecommendations(o.rows.filter((r) => r.run.runDate >= (o.latest?.day ?? "")), project.domain, 3, exclude),
@@ -86,17 +89,20 @@ async function computeReputation(project: Project) {
 async function computeEngines(project: Project) {
   const [runs, products, own, brands] = await Promise.all([engineRuns(project.id, daysAgo(30)), engineProducts(project.id), storeAliases(project.id), catalogBrands(project.id)]);
   const ownDomains = [project.domain, ...own];
+  // Răspunsurile vechi ale unui AI a cărui ultimă rulare a eșuat nu mai intră nicăieri ca actuale (B72).
+  const stale = staleProviders(runs.rows, runs.failed);
+  const current = runs.rows.filter((r) => !stale.has(r.run.provider));
   // Producătorii (Bosch Professional), aceeași marcă pe alt domeniu și site-urile care nu vând nu sunt „în locul tău”.
   const excluded = notRivals(runs.rows.flatMap((r) => ((r.run.mentions as Mention[]) ?? []).map((m) => m.domain)), { ownDomains, brands });
   const list = perEngine(runs.rows, runs.failed, project.domain, products, excluded);
-  const { misses, unverifiable } = missedAnswers(runs.rows, { domain: project.domain, ownDomains: own, excluded });
+  const { misses, unverifiable } = missedAnswers(current, { domain: project.domain, ownDomains: own, excluded });
   const fixes = fixList(misses);
-  const comp = competitionView(runs.rows, project.domain, excluded);
+  const comp = competitionView(current, project.domain, excluded);
   return {
     list,
     same: {
-      all: compareSameQuestions(runs.rows, project.domain, "first"),
-      perProvider: list.filter((e) => e.answers).map((e) => ({ provider: e.provider, change: compareSameQuestions(runs.rows.filter((r) => r.run.provider === e.provider), project.domain, "first") })),
+      all: compareSameQuestions(current, project.domain, "first"),
+      perProvider: list.filter((e) => e.answers).map((e) => ({ provider: e.provider, change: compareSameQuestions(current.filter((r) => r.run.provider === e.provider), project.domain, "first") })),
     },
     misses: misses.length,
     unverifiable,
@@ -105,7 +111,7 @@ async function computeEngines(project: Project) {
     rivals: { ...comp.report, rivals: comp.report.rivals.filter((r) => r.beats > 0).slice(0, 15), rivalTotal: comp.report.rivals.filter((r) => r.beats > 0).length },
     chart: comp.chart,
     wins: comp.wins,
-    sisters: sisterSites(runs.rows, ownDomains),
+    sisters: sisterSites(current, ownDomains),
   };
 }
 
@@ -118,7 +124,7 @@ export const SNAPSHOT_KEYS = Object.keys(COMPUTE) as SnapshotKey[];
 const MAX_AGE_MS = 24 * 3600e3;
 
 /** Se schimbă când se schimbă felul în care calculăm: cifrele salvate înainte se refac după publicare. */
-const SNAPSHOT_VERSION = "v3-engines";
+const SNAPSHOT_VERSION = "v4-stale-runs";
 
 /**
  * Din ce date s-ar calcula acum: o singură interogare mică (numărători și ultima dată), fără să citească răspunsurile.

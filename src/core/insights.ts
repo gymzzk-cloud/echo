@@ -186,7 +186,8 @@ export async function overview(project: Project) {
   const answered = new Set(rows.filter((r) => r.run.runDate === lastDay).map((r) => r.run.provider));
   const unchecked = new Map<string, string>();
   for (const r of failed) if (r.run.runDate === lastDay && !answered.has(r.run.provider)) unchecked.set(r.run.provider, failureReason(r.run.answer));
-  return { rows, competitors, audit, latest, weekAgo, perProvider, sum, unchecked: [...unchecked.entries()].map(([provider, reason]) => ({ provider, reason })) };
+  const failures = failed.map((r) => ({ provider: r.run.provider, runDate: r.run.runDate, reason: failureReason(r.run.answer) }));
+  return { rows, failures, competitors, audit, latest, weekAgo, perProvider, sum, unchecked: [...unchecked.entries()].map(([provider, reason]) => ({ provider, reason })) };
 }
 
 const VENDOR: Record<string, string> = { chatgpt: "OpenAI", gemini: "Google", perplexity: "Perplexity", claude: "Anthropic", aioverview: "Google", aimode: "Google", copilot: "Microsoft", grok: "xAI", meta: "Meta" };
