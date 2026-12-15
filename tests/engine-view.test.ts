@@ -68,11 +68,11 @@ describe("perEngine", () => {
     expect(compareSameQuestions(rows, ME, "first")).toBeNull();
   });
 
-  it("AI căzut: apare cu motivul, după cele care au răspuns, și nu ca „nu te recomandă”", () => {
+  it("AI căzut: apare primul, cu motivul (problema întâi, B72), și nu ca „nu te recomandă”", () => {
     const rows = [row("p1", "chatgpt", "2026-11-20", [])];
     const list = perEngine(rows, [{ provider: "claude", runDate: "2026-11-20", reason: "cheia API nu e validă" }], ME);
-    expect(list.map((e) => e.provider)).toEqual(["chatgpt", "claude"]);
-    expect(list[1]).toMatchObject({ answers: 0, failure: "cheia API nu e validă" });
+    expect(list.map((e) => e.provider)).toEqual(["claude", "chatgpt"]);
+    expect(list[0]).toMatchObject({ answers: 0, failure: "cheia API nu e validă" });
     expect(engineVerdict(list, (p) => p).headline).toBe("chatgpt nu te recomandă încă.");
   });
 

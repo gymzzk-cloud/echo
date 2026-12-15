@@ -596,6 +596,11 @@ Fiecare punct e o corectură reală de la ZoZo (sau prinsă de noi și confirmat
 - În schimb: modelul OpenAI se alege din `src/core/ai/openai-model.ts`. Ordinea e `OPENAI_MODEL`, apoi lista (înlocuitorul oficial `gpt-6.1-terra`). Un model retras trece singur la următorul, iar logul spune ce modele vede cheia. Cardul ChatGPT spune vizibil că cifra nu e traficul din ChatGPT și din ce întrebări vine. O eroare pe toate întrebările unui AI se vede în loguri în aceeași zi.
 - De ce: o cifră care contrazice ce vede proprietarul în trafic, fără explicație, îl face să nu mai creadă nimic din panou (A0). O dependență externă care se retrage (un model) nu trebuie să oprească măsurarea în tăcere.
 
+**B72. Cifrele vechi ale unui AI arătate ca actuale după o rulare eșuată** *(15.12.2026, 17:40)*
+- Nu: după ce OpenAI a oprit `gpt-5-mini` (B71), rularea ChatGPT din 12.12 a eșuat la toate cele 30 de întrebări, dar cardul ChatGPT, „Pe scurt”, graficul și Acasă au arătat mai departe procentul din răspunsurile din 5.12, cu doar o notă mică jos („Ultima încercare nu a mers”). ZoZo: „dacă a oprit și nu a mers, nu trebuia să afișeze rezultatele acelea, ci să spună problema mai întâi, să rezolvăm”.
+- În schimb: regulă de sistem, pentru toate AI-urile și magazinele. Când ultima rulare a unui AI a eșuat la cel puțin jumătate din întrebări (`staleProviders`, `src/core/engine-view.ts`), răspunsurile lui vechi nu mai intră ca actuale nicăieri: cardul, „Pe scurt”, graficul, „Ce poți face”, Concurenți, cifra de pe Acasă. Cardul lui vine primul, cu ziua, câte întrebări au eșuat și motivul pe înțeles (ex. „furnizorul a retras modelul AI”). „Pe scurt” începe cu „Întâi de rezolvat: …”. Cifrele revin după prima rulare reușită. Un eșec la câteva întrebări din multe nu ascunde cifrele. Istoricul zi cu zi rămâne neschimbat.
+- De ce: o cifră veche arătată ca actuală ascunde problema și îl face pe client să judece pe date care nu mai sunt adevărate (A0).
+
 ---
 
 ## C. Regula de întreținere (permanentă)
